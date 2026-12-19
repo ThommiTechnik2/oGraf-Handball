@@ -1,0 +1,19 @@
+{
+  "name": "handball-grafiken",
+  "version": "0.1.0",
+  "description": "Sportgrafiken (OBS-Browserquelle, Excel, Stream Deck) für Handball",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "template": "python3 tools/make_template.py"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "chokidar": "^6.0.0",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "ws": "^8.22.1"
+  }
+}
