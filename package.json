@@ -5,14 +5,13 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "template": "python3 tools/make_template.py"
+    "grist:check": "node tools/grist-check.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "chokidar": "^6.0.0",
-    "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "ws": "^8.22.1"
   }

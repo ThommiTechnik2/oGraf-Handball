@@ -8,11 +8,13 @@ Mein Herzensprojekt: ein Tool rund um Handball – Statistiken, Grafiken/Overlay
 
 ## Tech-Stack
 
-Node.js-Server (Express) + Excel (`exceljs`) als Redaktionssystem + transparente OBS-Browserquelle + Steuerung per Browser/Stream Deck/Companion (HTTP), live synchronisiert über WebSockets (`ws`), `chokidar` für automatisches Neuladen bei Excel-Änderungen.
+Node.js-Server (Express) + **Grist** als Redaktionssystem (Design, Spiel, Spieler, Staff, Bauchbinden, Ergebnisse, Social, Automatik – siehe [GRIST.md](GRIST.md)) + transparente OBS-Browserquelle + Steuerung per Browser/Stream Deck/Companion (HTTP), live synchronisiert über WebSockets (`ws`).
 
 ```
 npm install
-npm start        # http://localhost:3000/
+cp grist.example.json ~/.handball-grist.json   # Dokument-ID + API-Schlüssel eintragen
+npm start                                       # http://localhost:3000/
+npm run grist:check                             # Spielerdaten aus Grist prüfen
 ```
 
 ## Handball-Regeln – Eckpunkte fürs Datenmodell
@@ -28,9 +30,11 @@ npm start        # http://localhost:3000/
 
 ## Ideen / Roadmap
 
-- [x] Tech-Stack anlegen (Node/Express, Excel, OBS-Overlay, WebSocket-Sync)
+- [x] Tech-Stack anlegen (Node/Express, OBS-Overlay, WebSocket-Sync)
+- [x] Grist als primäre Datenquelle anbinden (`grist.js`, `GRIST.md`, `tools/grist-check.js`)
+- [ ] Grist-Dokument mit den Tabellen aus [GRIST.md](GRIST.md) anlegen (Design, Spiel, Spieler, …)
 - [ ] Datenmodell vervollständigen (Spieler, Kader, Statistiken, Strafzeiten-Timer)
-- [ ] Excel-Vorlage (`data/match.xlsx`) analog Fußball-Projekt
+- [ ] Excel-Fallback (`data/match.xlsx`), falls gewünscht
 - [ ] Grafik-/Overlay-Layouts (Scorebug, Aufstellung, Bauchbinden, Strafzeiten-Anzeige)
 - [ ] Steuerseite (`control.html`)
 - [ ] Controller inkl. Stream Deck Integration *(geplant nach Abschluss des Fußball-Projekts)*

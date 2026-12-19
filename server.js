@@ -2,6 +2,7 @@ const path = require('path');
 const express = require('express');
 const chokidar = require('chokidar');
 const { WebSocketServer } = require('ws');
+const grist = require('./grist.js');
 
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
@@ -17,13 +18,37 @@ let state = {
   clock: { running: false, seconds: 0, half: 1 },
   suspensions: [], // { team, nr, untilSeconds }
   activeGraphics: [],
+  players: [],
+  rows: {}, // Design, Spiel, Staff, Bauchbinden, Ergebnisse, Social, Automatik, ...
 };
+
+// Grist ist die primäre Datenquelle (siehe GRIST.md). Ohne GRIST_DOC/GRIST_KEY
+// bleibt players/rows leer, bis eine Excel-Variante als Fallback existiert.
+async function loadFromGrist() {
+  if (!grist.enabled) {
+    console.log('Grist nicht konfiguriert (GRIST_DOC/GRIST_KEY fehlen oder ~/.handball-grist.json) – Spieler-/Tabellendaten bleiben leer.');
+    return;
+  }
+  try {
+    state.players = await grist.loadPlayers();
+    state.rows = await grist.loadRows();
+    console.log(`Grist geladen: ${state.players.length} Spieler, Tabellen: ${Object.keys(state.rows).join(', ') || '(keine)'}`);
+  } catch (e) {
+    console.error('Grist-Laden fehlgeschlagen:', e.message);
+  }
+}
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/ograf', express.static(path.join(__dirname, 'ograf')));
 
 app.get('/api/state', (req, res) => res.json(state));
+
+app.get('/api/reload', async (req, res) => {
+  await loadFromGrist();
+  broadcast();
+  res.json({ ok: true, players: state.players.length, tables: Object.keys(state.rows) });
+});
 
 app.get('/api/score/:team/:delta', (req, res) => {
   const { team, delta } = req.params;
@@ -54,8 +79,13 @@ function broadcast() {
   });
 }
 
-// Platzhalter: data/match.xlsx wird später (analog oGraf-Fussball) via exceljs
-// eingelesen; chokidar beobachtet den Ordner für automatisches Neuladen.
+loadFromGrist();
+if (grist.POLL_SEC > 0) {
+  setInterval(() => loadFromGrist().then(broadcast), grist.POLL_SEC * 1000);
+}
+
+// Platzhalter: data/match.xlsx könnte später (analog oGraf-Fussball) via exceljs
+// als Fallback eingelesen werden; chokidar beobachtet den Ordner schon dafür.
 chokidar.watch(DATA_DIR, { ignoreInitial: true }).on('change', () => {
-  console.log('Änderung in data/ erkannt – Excel-Reload folgt in einer späteren Version.');
+  console.log('Änderung in data/ erkannt – Excel-Fallback ist noch nicht implementiert.');
 });
