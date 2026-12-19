@@ -31,3 +31,6 @@ npm-debug.log*
 
 # Grist-Zugangsdaten (liegen stattdessen in ~/.handball-grist.json)
 grist.local.json
+
+# Referenzmaterial (Videos etc.), nur lokal
+REFERENZ/
