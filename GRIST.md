@@ -29,6 +29,15 @@ GRIST_KEY=anderer-schlüssel npm start
 
 Gesucht wird die Datei in dieser Reihenfolge: `$GRIST_CONFIG`, `~/.handball-grist.json`, `./grist.local.json` (steht in `.gitignore`).
 
+## Einmalige Einrichtung: Tabellen anlegen
+
+```
+node tools/grist-import.js --probe   # nur anzeigen, was passieren würde
+node tools/grist-import.js           # legt fehlende Tabellen an, mit Beispielzeilen
+```
+
+Vorhandene Tabellen werden nie überschrieben oder ergänzt. Zum Neuanlegen: Tabelle in Grist löschen, Skript erneut laufen lassen. Die Beispiel-Spieler (Tim Beispiel / Nik Muster) und Beispielwerte in Design/Spiel einfach überschreiben.
+
 ## Tabellen in Grist
 
 | Tabelle | Inhalt |

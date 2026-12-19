@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "grist:import": "node tools/grist-import.js",
     "grist:check": "node tools/grist-check.js"
   },
   "keywords": [],
