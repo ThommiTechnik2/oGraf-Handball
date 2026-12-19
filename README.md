@@ -31,17 +31,18 @@ npm run grist:check                             # Spielerdaten aus Grist prüfen
 ## Ideen / Roadmap
 
 - [x] Tech-Stack anlegen (Node/Express, OBS-Overlay, WebSocket-Sync)
-- [x] Grist als primäre Datenquelle anbinden (`grist.js`, `GRIST.md`, `tools/grist-check.js`)
-- [ ] Grist-Dokument mit den Tabellen aus [GRIST.md](GRIST.md) anlegen (Design, Spiel, Spieler, …)
-- [ ] Datenmodell vervollständigen (Spieler, Kader, Statistiken, Strafzeiten-Timer)
-- [ ] Excel-Fallback (`data/match.xlsx`), falls gewünscht
-- [ ] Grafik-/Overlay-Layouts (Scorebug, Aufstellung, Bauchbinden, Strafzeiten-Anzeige)
-- [ ] Steuerseite (`control.html`)
-- [ ] Controller inkl. Stream Deck Integration *(geplant nach Abschluss des Fußball-Projekts)*
+- [x] Grist als primäre Datenquelle anbinden (`grist.js`, `GRIST.md`, `tools/grist-check.js`, `tools/grist-import.js`)
+- [x] Controller/Steuerseite (`control.html`) inkl. Stream-Deck/Companion-taugliche HTTP-API: Spielstand, Uhr, 7-Meter, Zeitstrafen-Timer, Team-Time-outs, Karten, Wechsel, Bauchbinden, Ergebnisse/Social
+- [ ] Grist-Dokument mit den Tabellen aus [GRIST.md](GRIST.md) anlegen (Design, Spiel, Spieler, …) – `node tools/grist-import.js`
+- [ ] Datenmodell/Tests mit echten Daten verifizieren (`npm run grist:check`)
+- [ ] Grafik-/Overlay-Layouts (Scorebug, Aufstellung, Bauchbinden, Zeitstrafen-Anzeige) – Design-Referenz folgt aus `REFERENZ/`
+- [ ] Bitfocus-Companion-Seite mit Tasten-/Dial-Belegung (analog Fußball-Projekt)
 
-## Projektverknüpfung
+## Steuerung
 
-Die Steuerungs-Komponente (Controller, Stream Deck) wird analog zum parallel laufenden Fußball-Projekt umgesetzt, sobald dieses abgeschlossen ist.
+`http://localhost:3000/control.html` (Browser, auch Tablet): Spielstand mit Torschütze, Uhr, 7-Meter, Spielerauswahl, Karten (Gelb/Rot), 2-Minuten-Zeitstrafen mit Live-Countdown, Team-Time-outs (3 je Team), Wechsel, Bauchbinden-Presets, Ergebnisse, Social. Alle Aktionen auch per HTTP GET unter `/api/...` (für Bitfocus Companion „Generic HTTP"), z. B. `score/H/1`, `goal/H`, `clock/start`, `suspension/start`, `timeout/H`, `card/yellow`. Companion/Stream Deck laufen parallel zur Browser-Steuerung.
+
+Anders als im Fußball-Projekt gibt es keine Nachspielzeit-Anzeige – die Handball-Uhr stoppt bei jedem Pfiff (Pause-Taste), statt am Ende Zusatzzeit zu addieren.
 
 ## Lizenz
 

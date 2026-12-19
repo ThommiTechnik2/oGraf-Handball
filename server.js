@@ -1,91 +1,419 @@
-const path = require('path');
-const express = require('express');
-const chokidar = require('chokidar');
-const { WebSocketServer } = require('ws');
-const grist = require('./grist.js');
+// Handball-Grafiken: Server für OBS-Browserquelle + Bitfocus Companion (Stream Deck + / XL)
+// Start: node server.js   (Port 3000, per PORT überschreibbar)
+const path = require("path");
+const http = require("http");
+const express = require("express");
+const { WebSocketServer } = require("ws");
+const grist = require("./grist"); // primäre Datenquelle (GRIST_DOC, GRIST_KEY) – siehe GRIST.md
 
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = path.join(__dirname, 'data');
 
-// Grundzustand, angelehnt an die Handball-Regeln (IHF, Edition 1.7.2025):
-// - 7 Spieler pro Team auf der Fläche (6 Feld + 1 Torwart)
-// - 2 x 30 Minuten, Uhr stoppt bei jedem Pfiff
-// - Strafen: Gelb -> 2-Minuten-Zeitstrafe -> Rot
-// - 7-Meter-Wurf statt Elfmeter
-// - 3 Team-Time-outs je 1 Minute pro Team und Spiel
-let state = {
-  teams: { H: { name: 'Heim', score: 0, timeoutsLeft: 3 }, A: { name: 'Gast', score: 0, timeoutsLeft: 3 } },
-  clock: { running: false, seconds: 0, half: 1 },
-  suspensions: [], // { team, nr, untilSeconds }
-  activeGraphics: [],
-  players: [],
-  rows: {}, // Design, Spiel, Staff, Bauchbinden, Ergebnisse, Social, Automatik, ...
-};
+// ------------------------------------------------------------------ Daten (aus Grist)
+let data = { design: {}, match: {}, players: [], staff: [], presets: [], results: [], social: [] };
 
-// Grist ist die primäre Datenquelle (siehe GRIST.md). Ohne GRIST_DOC/GRIST_KEY
-// bleibt players/rows leer, bis eine Excel-Variante als Fallback existiert.
-async function loadFromGrist() {
+function buildData(rows, players) {
+  const staff = (rows.Staff || []).map((s) => ({
+    team: teamOf(s.Team), role: String(s.Rolle || ""), name: String(s.Name || ""), photo: String(s.Foto || ""), info: String(s.Info || ""),
+  }));
+  const presets = (rows.Bauchbinden || []).filter((x) => String(x.ID || "").trim()).map((x) => ({
+    id: String(x.ID).trim(),
+    logo: String(x.Logo || ""),
+    cols: [1, 2, 3, 4].map((i) => ({ name: String(x["Name" + i] || ""), sub: String(x["Funktion" + i] || "") })).filter((c) => c.name),
+  }));
+  const results = [];
+  for (const x of (rows.Ergebnisse || []).filter((x) => String(x.ID || "").trim())) {
+    const id = String(x.ID).trim();
+    let t = results.find((q) => q.id === id);
+    if (!t) results.push((t = { id, title: String(x.Titel || ""), logo: String(x.Logo || ""), rows: [] }));
+    if (x.Titel && !t.title) t.title = String(x.Titel);
+    t.rows.push({ home: String(x.Heim || ""), h: x.Tore_H, a: x.Tore_A, away: String(x.Gast || "") });
+  }
+  const social = (rows.Social || []).filter((x) => String(x.ID || "").trim()).map((x) => ({
+    id: String(x.ID).trim(), t1: String(x.Zeile1 || ""), i1: String(x.Icon1 || ""), t2: String(x.Zeile2 || ""), i2: String(x.Icon2 || ""),
+  }));
+  return { design: rows.design || {}, match: rows.match || {}, players, staff, presets, results, social };
+}
+
+async function loadData() {
   if (!grist.enabled) {
-    console.log('Grist nicht konfiguriert (GRIST_DOC/GRIST_KEY fehlen oder ~/.handball-grist.json) – Spieler-/Tabellendaten bleiben leer.');
+    console.log("Grist nicht konfiguriert (GRIST_DOC/GRIST_KEY fehlen oder ~/.handball-grist.json) – Spieler-/Tabellendaten bleiben leer.");
     return;
   }
   try {
-    state.players = await grist.loadPlayers();
-    state.rows = await grist.loadRows();
-    console.log(`Grist geladen: ${state.players.length} Spieler, Tabellen: ${Object.keys(state.rows).join(', ') || '(keine)'}`);
+    const rows = await grist.loadRows();
+    const players = await grist.loadPlayers();
+    data = buildData(rows, players);
+    console.log(`Grist geladen: ${data.players.length} Spieler, Tabellen: ${Object.keys(rows).join(", ") || "(keine)"}`);
   } catch (e) {
-    console.error('Grist-Laden fehlgeschlagen:', e.message);
+    console.error("Grist-Laden fehlgeschlagen:", e.message);
   }
 }
 
+// ------------------------------------------------------------------ Zustand
+// Keine Nachspielzeit-Anzeige wie im Fußball: die Handball-Uhr stoppt ohnehin bei jedem Pfiff.
+const state = {
+  score: { H: 0, A: 0 },
+  clock: { running: false, baseMs: 0, startedAt: null, half: 1 }, // baseMs = gespielte Zeit bei Start
+  select: { team: "H", index: 0 }, // gewählter Spieler (Dial)
+  timeouts: { H: 3, A: 3 }, // verbleibende Team-Time-outs
+  suspensions: [], // aktive 2-Minuten-Zeitstrafen: { id, team, nr, name, startMs, endMs }
+  show: {
+    scorebug: false, lineupH: false, lineupA: false, referees: false,
+    lowerthird: null, player: null, card: null, timeout: null, sevenm: null,
+    sub: null, fulltime: null, results: null, social: null,
+  },
+  events: [], // Karten/Zeitstrafen/Wechsel (für Companion-Anzeige und Verlauf)
+};
+let suspensionSeq = 1;
+
+const nowMs = () => Date.now();
+function clockMs() {
+  const c = state.clock;
+  return c.baseMs + (c.running ? nowMs() - c.startedAt : 0);
+}
+function clockSnapshot() {
+  const c = state.clock;
+  return { running: c.running, ms: clockMs(), half: c.half, serverTime: nowMs() };
+}
+const roster = (team) => data.players.filter((p) => p.team === team);
+function selectable() {
+  return roster(state.select.team);
+}
+function selected() {
+  const l = selectable();
+  if (!l.length) return null;
+  state.select.index = ((state.select.index % l.length) + l.length) % l.length;
+  return l[state.select.index];
+}
+const fmt = (p) => (p ? `${p.nr} ${p.last}` : "-");
+const clockLabel = () => `${Math.floor(clockMs() / 60000) + 1}'`;
+
+// abgelaufene Zeitstrafen nach 5 s "frei" wieder entfernen, Rest mit Restzeit versehen
+function suspensionsSnapshot() {
+  const ms = clockMs();
+  state.suspensions = state.suspensions.filter((s) => s.endMs - ms > -5000);
+  return state.suspensions.map((s) => ({ ...s, remainingMs: Math.max(0, s.endMs - ms) }));
+}
+
+function publicState() {
+  const sel = selected();
+  return {
+    score: state.score,
+    clock: clockSnapshot(),
+    select: { team: state.select.team, index: state.select.index, label: fmt(sel), player: sel },
+    timeouts: state.timeouts,
+    suspensions: suspensionsSnapshot(),
+    show: state.show,
+    pendingOut: typeof pendingOut !== "undefined" && pendingOut ? fmt(pendingOut.p) : null,
+    events: state.events.slice(-20),
+    data,
+  };
+}
+
+// ------------------------------------------------------------------ WebSocket + HTTP
 const app = express();
-app.use(express.static(path.join(__dirname, 'public')));
-app.use('/ograf', express.static(path.join(__dirname, 'ograf')));
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: "/ws" });
 
-app.get('/api/state', (req, res) => res.json(state));
+function broadcast(type = "state", extra = {}) {
+  const msg = JSON.stringify({ type, state: publicState(), ...extra });
+  wss.clients.forEach((c) => c.readyState === 1 && c.send(msg));
+}
+wss.on("connection", (ws) => ws.send(JSON.stringify({ type: "state", state: publicState() })));
 
-app.get('/api/reload', async (req, res) => {
-  await loadFromGrist();
-  broadcast();
-  res.json({ ok: true, players: state.players.length, tables: Object.keys(state.rows) });
-});
+app.use(express.static(path.join(__dirname, "public")));
+app.use("/media", express.static(path.join(__dirname, "data")));
+app.use("/ograf", express.static(path.join(__dirname, "ograf")));
 
-app.get('/api/score/:team/:delta', (req, res) => {
-  const { team, delta } = req.params;
-  if (state.teams[team]) {
-    state.teams[team].score = Math.max(0, state.teams[team].score + parseInt(delta, 10));
-    broadcast();
+// Optional: Werte als Custom Variables nach Bitfocus Companion schreiben (z. B. für den Touchstrip).
+// Aktivieren mit COMPANION_URL=http://127.0.0.1:8000 – die Variablen müssen in Companion angelegt sein.
+const COMPANION_URL = process.env.COMPANION_URL || "";
+const lastPushed = {};
+let companionWarned = false;
+function pushCompanion() {
+  if (!COMPANION_URL) return;
+  const vars = {
+    gfx_select: fmt(selected()),
+    gfx_team: state.select.team === "H" ? data.match.kurz_home || "H" : data.match.kurz_away || "A",
+    gfx_score_h: String(state.score.H),
+    gfx_score_a: String(state.score.A),
+    gfx_sub_out: typeof pendingOut !== "undefined" && pendingOut ? fmt(pendingOut.p) : "-",
+    gfx_timeout_h: String(state.timeouts.H),
+    gfx_timeout_a: String(state.timeouts.A),
+  };
+  for (const [name, value] of Object.entries(vars)) {
+    if (lastPushed[name] === value) continue;
+    lastPushed[name] = value;
+    fetch(`${COMPANION_URL}/api/custom-variable/${name}/value?value=${encodeURIComponent(value)}`, { method: "POST" }).catch((e) => {
+      delete lastPushed[name];
+      if (!companionWarned) { companionWarned = true; console.warn("Companion nicht erreichbar:", e.message); }
+    });
   }
-  res.json(state);
-});
+}
 
-app.get('/api/clock/:action', (req, res) => {
-  const { action } = req.params;
-  if (action === 'start') state.clock.running = true;
-  if (action === 'pause') state.clock.running = false;
+const ok = (res, extra = {}) => {
   broadcast();
-  res.json(state);
+  pushCompanion();
+  res.json({ ok: true, ...extra, select: fmt(selected()) });
+};
+const bad = (res, msg) => res.status(400).json({ ok: false, error: msg });
+const teamOf = (v) => (/^(A|G)/i.test(String(v ?? "").trim()) ? "A" : "H");
+
+// Zustand lesen (auch für Companion: Variablen)
+app.get("/api/state", (req, res) => res.json(publicState()));
+app.get("/api/select/label", (req, res) => res.type("text").send(fmt(selected())));
+
+// Spielstand
+app.get("/api/score/:team/:delta", (req, res) => {
+  const t = teamOf(req.params.team);
+  const d = Number(req.params.delta);
+  if (!Number.isFinite(d)) return bad(res, "delta ungültig");
+  state.score[t] = Math.max(0, state.score[t] + d);
+  ok(res, { score: state.score });
+});
+app.get("/api/score/reset", (req, res) => { state.score = { H: 0, A: 0 }; state.events = state.events.filter((e) => e.type !== "goal"); ok(res); });
+
+// Tor mit Torschütze (gewählter Spieler, wenn aus dem Team) – regulär, per 7-Meter, oder zurücknehmen
+app.get("/api/goal/:team{/:mode}", (req, res) => {
+  const t = teamOf(req.params.team);
+  if (req.params.mode === "undo") {
+    state.score[t] = Math.max(0, state.score[t] - 1);
+    const i = state.events.map((e) => e.type === "goal" && e.team === t).lastIndexOf(true);
+    if (i >= 0) state.events.splice(i, 1);
+    return ok(res, { score: state.score });
+  }
+  const p = state.select.team === t ? selected() : null;
+  const sevenm = req.params.mode === "7m";
+  state.score[t] += 1;
+  state.events.push({ type: "goal", team: t, nr: p ? p.nr : null, name: p ? p.last : "", minute: clockLabel(), sevenm });
+  if (sevenm) { state.show.sevenm = { team: t, nr: p ? p.nr : null, name: p ? p.last : "", result: "tor" }; }
+  ok(res, { score: state.score });
+});
+// 7-Meter verfehlt/gehalten (ohne Tor)
+app.get("/api/sevenm/miss", (req, res) => {
+  const p = selected();
+  state.show.sevenm = { team: state.select.team, nr: p ? p.nr : null, name: p ? p.last : "", result: "verfehlt" };
+  ok(res);
+});
+app.get("/api/sevenm/off", (req, res) => { state.show.sevenm = null; ok(res); });
+
+// Uhr (2 x Halbzeit, Länge aus Spiel.halbzeit_min, Standard 30)
+app.get("/api/clock/start", (req, res) => {
+  if (!state.clock.running) { state.clock.running = true; state.clock.startedAt = nowMs(); }
+  ok(res);
+});
+app.get("/api/clock/pause", (req, res) => {
+  if (state.clock.running) { state.clock.baseMs = clockMs(); state.clock.running = false; state.clock.startedAt = null; }
+  ok(res);
+});
+app.get("/api/clock/set/:min{/:sec}", (req, res) => {
+  const m = Number(req.params.min), s = Number(req.params.sec || 0);
+  if (!Number.isFinite(m) || !Number.isFinite(s)) return bad(res, "Zeit ungültig");
+  const wasRunning = state.clock.running;
+  state.clock.baseMs = Math.max(0, (m * 60 + s) * 1000);
+  state.clock.startedAt = wasRunning ? nowMs() : null;
+  ok(res);
+});
+app.get("/api/clock/adjust/:seconds", (req, res) => {
+  const d = Number(req.params.seconds);
+  if (!Number.isFinite(d)) return bad(res, "Sekunden ungültig");
+  const wasRunning = state.clock.running;
+  const cur = clockMs();
+  state.clock.baseMs = Math.max(0, cur + d * 1000);
+  state.clock.startedAt = wasRunning ? nowMs() : null;
+  ok(res);
+});
+app.get("/api/clock/half/:n", (req, res) => {
+  const n = Number(req.params.n) === 2 ? 2 : 1;
+  const startMin = n === 2 ? Number(data.match.halbzeit_min || 30) : 0;
+  state.clock = { running: false, baseMs: startMin * 60 * 1000, startedAt: null, half: n };
+  if (n === 1) { state.timeouts = { H: Number(data.match.timeouts_je_team || 3), A: Number(data.match.timeouts_je_team || 3) }; state.suspensions = []; }
+  ok(res);
 });
 
-const server = app.listen(PORT, () => {
-  console.log(`Handball-Grafiken laufen auf http://localhost:${PORT}/`);
+// Spielerauswahl (Dials Stream Deck +)
+app.get("/api/select/team/:team", (req, res) => { state.select = { team: teamOf(req.params.team), index: 0 }; ok(res); });
+app.get("/api/select/toggle-team", (req, res) => { state.select = { team: state.select.team === "H" ? "A" : "H", index: 0 }; ok(res); });
+app.get("/api/select/step/:delta", (req, res) => {
+  const d = Number(req.params.delta);
+  if (!Number.isFinite(d)) return bad(res, "delta ungültig");
+  state.select.index += d;
+  selected();
+  ok(res);
+});
+app.get("/api/select/nr/:team/:nr", (req, res) => {
+  const t = teamOf(req.params.team);
+  const idx = roster(t).findIndex((p) => p.nr === Number(req.params.nr));
+  if (idx < 0) return bad(res, "Spieler nicht gefunden");
+  state.select = { team: t, index: idx };
+  ok(res);
 });
 
-const wss = new WebSocketServer({ server });
-function broadcast() {
-  const payload = JSON.stringify(state);
-  wss.clients.forEach((client) => {
-    if (client.readyState === 1) client.send(payload);
+// Grafiken ein/aus
+const TOGGLES = { scorebug: "scorebug", "lineup-h": "lineupH", "lineup-a": "lineupA", referees: "referees" };
+app.get("/api/show/:name{/:mode}", (req, res) => {
+  const key = TOGGLES[req.params.name];
+  if (!key) return bad(res, "unbekannte Grafik");
+  const mode = req.params.mode || "toggle";
+  state.show[key] = mode === "toggle" ? !state.show[key] : mode === "on";
+  ok(res);
+});
+
+// Team-Time-out: Zähler geht beim Einblenden runter, reset setzt auf timeouts_je_team zurück
+app.get("/api/timeout/:team{/:mode}", (req, res) => {
+  const t = teamOf(req.params.team);
+  const mode = req.params.mode || "toggle";
+  const active = state.show.timeout && state.show.timeout.team === t;
+  if (mode === "off" || (mode === "toggle" && active)) { state.show.timeout = null; return ok(res); }
+  if (state.timeouts[t] <= 0) return bad(res, `${t === "H" ? data.match.team_home || "Heim" : data.match.team_away || "Gast"}: keine Time-outs mehr`);
+  if (!active) state.timeouts[t] -= 1;
+  state.show.timeout = { team: t };
+  ok(res, { timeouts: state.timeouts });
+});
+app.get("/api/timeout/reset", (req, res) => {
+  const n = Number(data.match.timeouts_je_team || 3);
+  state.timeouts = { H: n, A: n };
+  ok(res, { timeouts: state.timeouts });
+});
+
+// Bauchbinden: 1-4 Spalten, Breite dynamisch (Client). komm, komm2 (beide), experte, reporter, spieler, preset/<ID>
+function ltItem(kind, id) {
+  const m = data.match;
+  const lbl = (k, def) => data.design[k] || def;
+  if (kind === "komm") return { key: kind, cols: [{ name: m.kommentator, sub: lbl("label_commentator", "Kommentator") }] };
+  if (kind === "komm2") return { key: kind, cols: [{ name: m.kommentator, sub: lbl("label_commentator", "Kommentator") }, { name: m.experte, sub: lbl("label_expert", "Experte") }].filter((c) => c.name) };
+  if (kind === "experte") return { key: kind, cols: [{ name: m.experte, sub: lbl("label_expert", "Experte") }] };
+  if (kind === "reporter") return { key: kind, cols: [{ name: m.reporter, sub: lbl("label_reporter", "Reporter") }] };
+  if (kind === "spieler") {
+    const p = selected();
+    if (!p) return null;
+    return { key: kind + p.team + p.nr, team: state.select.team, cols: [{ name: `${p.first} ${p.last}`.trim(), sub: `${p.nr} · ${p.pos}` }] };
+  }
+  if (kind === "preset") {
+    const pr = data.presets.find((x) => x.id.toLowerCase() === String(id).toLowerCase());
+    return pr ? { key: "preset" + pr.id, cols: pr.cols, logo: pr.logo } : null;
+  }
+  return null;
+}
+function lowerthird(req, res, kind, id, mode) {
+  const item = ltItem(kind, id);
+  if (!item || !item.cols.length || !item.cols[0].name) return bad(res, "Bauchbinde nicht verfügbar (Daten fehlen?)");
+  const active = state.show.lowerthird && state.show.lowerthird.key === item.key;
+  state.show.lowerthird = mode === "off" || (mode !== "on" && active) ? null : item;
+  ok(res);
+}
+app.get("/api/lowerthird/preset/:id{/:mode}", (req, res) => lowerthird(req, res, "preset", req.params.id, req.params.mode));
+app.get("/api/lowerthird/:kind{/:mode}", (req, res) => lowerthird(req, res, req.params.kind, null, req.params.mode));
+app.get("/api/lowerthird-off", (req, res) => { state.show.lowerthird = null; ok(res); });
+
+// Spielervorstellung (gewählter Spieler, großes Insert)
+app.get("/api/player{/:mode}", (req, res) => {
+  const mode = req.params.mode || "toggle";
+  const p = selected();
+  if (mode === "off" || (mode === "toggle" && state.show.player)) state.show.player = null;
+  else if (p) state.show.player = { ...p, teamName: state.select.team === "H" ? data.match.team_home : data.match.team_away };
+  else return bad(res, "kein Spieler gewählt");
+  ok(res);
+});
+
+// Karten (Gelb/Rot) – wirken auf den gewählten Spieler (Dial)
+app.get("/api/card/:color{/:mode}", (req, res) => {
+  const color = req.params.color === "red" ? "red" : "yellow";
+  if (req.params.mode === "off") { state.show.card = null; return ok(res); }
+  const p = selected();
+  if (!p) return bad(res, "kein Spieler gewählt");
+  const ev = { type: "card", color, team: state.select.team, nr: p.nr, name: p.last, minute: clockLabel() };
+  state.events.push(ev);
+  state.show.card = ev;
+  ok(res, { event: ev });
+});
+
+// 2-Minuten-Zeitstrafe: startet für den gewählten Spieler, Dauer an der Spieluhr gemessen (läuft bei Pause mit, da clockMs() nur beim Laufen weiterzählt)
+app.get("/api/suspension/start{/:min}", (req, res) => {
+  const p = selected();
+  if (!p) return bad(res, "kein Spieler gewählt");
+  const min = Number(req.params.min || 2);
+  const startMs = clockMs();
+  const s = { id: suspensionSeq++, team: state.select.team, nr: p.nr, name: p.last, startMs, endMs: startMs + min * 60000 };
+  state.suspensions.push(s);
+  state.events.push({ type: "suspension", team: s.team, nr: s.nr, name: s.name, minute: clockLabel(), min });
+  ok(res, { suspension: s });
+});
+app.get("/api/suspension/end/:id", (req, res) => {
+  const id = Number(req.params.id);
+  const i = state.suspensions.findIndex((s) => s.id === id);
+  if (i < 0) return bad(res, "Zeitstrafe nicht gefunden");
+  state.suspensions.splice(i, 1);
+  ok(res);
+});
+
+// Wechsel (fliegend, keine Spielunterbrechung nötig – Grafik nur zur Information):
+// sub/out (gewählter Spieler geht raus) -> anderen Spieler wählen -> sub/confirm (kommt rein).
+let pendingOut = null;
+app.get("/api/sub/out", (req, res) => {
+  const p = selected();
+  if (!p) return bad(res, "kein Spieler gewählt");
+  pendingOut = { team: state.select.team, p };
+  ok(res, { pendingOut: fmt(p) });
+});
+app.get("/api/sub/confirm", (req, res) => {
+  const pin = selected();
+  if (!pendingOut) return bad(res, "zuerst Spieler 'raus' wählen (/api/sub/out)");
+  if (!pin || state.select.team !== pendingOut.team) return bad(res, "Spieler 'rein' muss aus demselben Team sein");
+  const pair = { out: { nr: pendingOut.p.nr, name: pendingOut.p.last }, in: { nr: pin.nr, name: pin.last } };
+  const cur = state.show.sub;
+  const minute = clockLabel();
+  state.events.push({ type: "sub", team: pendingOut.team, minute, ...pair });
+  if (cur && cur.team === pendingOut.team) state.show.sub = { ...cur, pairs: [...cur.pairs, pair], run: cur.run + 1 };
+  else state.show.sub = { team: pendingOut.team, minute, pairs: [pair], run: (cur ? cur.run : 0) + 1 };
+  pendingOut = null;
+  ok(res, { sub: state.show.sub });
+});
+app.get("/api/sub/cancel", (req, res) => { pendingOut = null; ok(res); });
+app.get("/api/sub/hide", (req, res) => { state.show.sub = null; ok(res); });
+
+// Endstand / Halbzeit: fulltime/final | fulltime/half | fulltime/off
+app.get("/api/fulltime{/:mode}", (req, res) => {
+  const mode = req.params.mode || "final";
+  if (mode === "off" || (state.show.fulltime && state.show.fulltime.kind === mode)) state.show.fulltime = null;
+  else state.show.fulltime = { kind: mode === "half" ? "half" : "final" };
+  ok(res);
+});
+
+// Ergebnis-Tabelle und Social-Balken: results/<ID>{/on|off}, social/<ID>{/on|off}; erneut senden = ausblenden
+function simpleToggle(key, list, label) {
+  app.get(`/api/${key}/:id{/:mode}`, (req, res) => {
+    const item = list().find((x) => x.id.toLowerCase() === req.params.id.toLowerCase());
+    const cur = state.show[key];
+    if (req.params.mode === "off" || (cur && item && cur.id === item.id && req.params.mode !== "on")) state.show[key] = null;
+    else if (item) state.show[key] = item;
+    else return bad(res, `${label} nicht gefunden`);
+    ok(res);
   });
 }
+simpleToggle("results", () => data.results, "Ergebnis-Tabelle");
+simpleToggle("social", () => data.social, "Social-Balken");
 
-loadFromGrist();
-if (grist.POLL_SEC > 0) {
-  setInterval(() => loadFromGrist().then(broadcast), grist.POLL_SEC * 1000);
-}
-
-// Platzhalter: data/match.xlsx könnte später (analog oGraf-Fussball) via exceljs
-// als Fallback eingelesen werden; chokidar beobachtet den Ordner schon dafür.
-chokidar.watch(DATA_DIR, { ignoreInitial: true }).on('change', () => {
-  console.log('Änderung in data/ erkannt – Excel-Fallback ist noch nicht implementiert.');
+// Alles ausblenden (Panik-Taste)
+app.get("/api/hide-all", (req, res) => {
+  Object.assign(state.show, { scorebug: false, lineupH: false, lineupA: false, referees: false, lowerthird: null, player: null, card: null, timeout: null, sevenm: null, sub: null, fulltime: null, results: null, social: null });
+  ok(res);
 });
+
+// Grist neu laden
+app.get("/api/reload", async (req, res) => {
+  try { await loadData(); ok(res); } catch (e) { bad(res, e.message); }
+});
+
+// ------------------------------------------------------------------ Start
+(async () => {
+  await loadData();
+  if (grist.POLL_SEC > 0) {
+    setInterval(async () => {
+      try { await loadData(); broadcast(); pushCompanion(); }
+      catch (e) { console.error("Grist-Abfrage fehlgeschlagen:", e.message); }
+    }, grist.POLL_SEC * 1000);
+  }
+  setInterval(() => { if (state.clock.running) broadcast("tick"); }, 1000);
+  server.listen(PORT, () => console.log(`Grafiken: http://localhost:${PORT}/  (OBS-Browserquelle 1920x1080)  Steuerung: http://localhost:${PORT}/control.html`));
+})();
