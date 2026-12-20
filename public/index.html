@@ -159,6 +159,58 @@
   .sc-total { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,.06); border-radius: 8px; padding: 9px 16px; }
   .sc-total .num { font-size: 22px; font-weight: 900; color: #fff; }
   .sc-total .pct { font-size: 16px; font-weight: 800; color: #fff; background: var(--grad); padding: 4px 14px; border-radius: 12px; }
+
+  /* Halbzeitpause-Pille am Spielstand: Gegenstück zur TTO-Pille, links außerhalb des Bugs */
+  .break-pill { position: absolute; left: -96px; top: 50%; transform: translateY(-50%); background: #e5202c; color: #fff; font-weight: 800; font-size: 15px; padding: 8px 16px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.3); white-space: nowrap; }
+  .break-pill.hidden { display: none; }
+
+  /* ---------------------------------------------------------- Vollbild-Karten: Halbzeit-Statistik, Top-Torschützen, Tor-Verteilung, Angriffsauswertung */
+  .bigcard { position: absolute; left: 50%; top: 110px; width: 1350px; transform: translateX(-50%) translateY(16px); opacity: 0; transition: opacity .3s ease, transform .3s ease; border-radius: 14px; overflow: hidden; box-shadow: 0 16px 50px rgba(0,0,0,.5); }
+  .bigcard.show { opacity: 1; transform: translateX(-50%); }
+  .bc-header { background: #fff; display: flex; align-items: center; justify-content: space-between; padding: 26px 46px; position: relative; gap: 20px; }
+  .bc-header.single { justify-content: flex-start; }
+  .bc-team { font-size: 34px; font-weight: 900; color: #111; }
+  .bc-mid { display: flex; align-items: center; gap: 18px; text-align: center; }
+  .bc-mid .bc-tag { font-size: 14px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #777; }
+  .bc-mid .bc-score { font-size: 38px; font-weight: 900; color: #111; }
+  .bc-flag { width: 50px; height: 50px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #fff; overflow: hidden; }
+  .bc-flag img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .bc-pill-row { background: #fff; display: flex; justify-content: center; padding-bottom: 14px; position: relative; }
+  .bc-pill { background: var(--grad); color: #fff; font-weight: 800; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; padding: 8px 28px; border-radius: 16px; }
+  .bc-body { background: #15161c; padding: 30px 46px 38px; color: #fff; min-height: 120px; }
+
+  .stat-row { display: flex; align-items: center; gap: 18px; padding: 9px 0; }
+  .stat-row .stat-val { min-width: 150px; text-align: center; background: #fff; color: #111; font-weight: 800; font-size: 17px; border-radius: 16px; padding: 7px 10px; }
+  .stat-row .stat-label { flex: 1; text-align: center; font-size: 16px; font-weight: 700; color: #cfd2d8; }
+
+  .scorer-cols { display: flex; gap: 60px; }
+  .scorer-col { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+  .scorer-row { display: flex; align-items: center; gap: 14px; background: #20222c; border-radius: 10px; padding: 10px 18px; }
+  .scorer-row .nr { font-size: 22px; font-weight: 900; min-width: 32px; }
+  .scorer-row .name { flex: 1; font-size: 19px; } .scorer-row .name b { font-weight: 800; }
+  .scorer-row .goals { background: #fff; color: #111; font-weight: 800; font-size: 16px; border-radius: 14px; padding: 4px 16px; }
+
+  .timeline { position: relative; padding-left: 70px; }
+  .timeline .tl-axis { display: flex; justify-content: space-between; border-bottom: 2px solid #3a3e4a; padding-bottom: 10px; margin-bottom: 4px; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #9aa0ad; }
+  .timeline .tl-rows { background: #20222c; border-radius: 10px; padding: 10px 0; }
+  .timeline .tl-row { display: flex; align-items: center; height: 70px; position: relative; }
+  .timeline .tl-flag { position: absolute; left: -70px; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; }
+  .timeline .tl-flag img { width: 100%; height: 100%; object-fit: cover; }
+  .timeline .tl-bars { flex: 1; height: 100%; position: relative; }
+  .timeline .tl-bar { position: absolute; bottom: 50%; width: 14px; border-radius: 3px 3px 0 0; }
+  .timeline .tl-row.away .tl-bar { bottom: auto; top: 50%; border-radius: 0 0 3px 3px; }
+  .timeline .tl-row.home .tl-bar { background: #fff; }
+  .timeline .tl-row.away .tl-bar { background: #2b6bf2; }
+  .timeline .tl-mid { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #3a3e4a; }
+
+  .attack-wrap { display: flex; gap: 40px; }
+  .attack-list { width: 340px; display: flex; flex-direction: column; gap: 10px; }
+  .attack-list .al-row { display: flex; align-items: center; justify-content: space-between; background: #20222c; border-radius: 10px; padding: 10px 16px; }
+  .attack-list .al-label { font-size: 16px; font-weight: 700; color: #cfd2d8; }
+  .attack-list .al-val { background: #fff; color: #111; font-weight: 800; font-size: 15px; border-radius: 14px; padding: 5px 14px; min-width: 90px; text-align: center; }
+  .attack-fan { flex: 1; position: relative; height: 420px; }
+  .attack-fan .goal-icon { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: 90px; height: 54px; border: 5px solid #aaa; border-bottom: none; border-radius: 4px 4px 0 0; }
+  .attack-fan .zone-pill { position: absolute; transform: translate(-50%, -50%); background: #fff; color: #111; font-weight: 800; font-size: 15px; border-radius: 14px; padding: 6px 14px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -193,6 +245,7 @@
       <div class="susp-stack right" id="suspRight"></div>
       <div class="empty-pill hidden left" id="emptyLeft"></div>
       <div class="empty-pill hidden right" id="emptyRight"></div>
+      <div class="break-pill hidden" id="breakPill"></div>
     </div>
     <div class="venue hidden" id="venue"></div>
   </div>
@@ -235,6 +288,64 @@
       <div class="sc-row" id="scLine2"></div>
       <div class="sc-form" id="scForm"></div>
       <div class="sc-total"><span class="num" id="scTotal"></span><span class="pct" id="scPct"></span></div>
+    </div>
+  </div>
+
+  <div id="halftimeStatsCard" class="bigcard">
+    <div class="bc-header">
+      <span class="bc-team" id="htsTeamH"></span>
+      <div class="bc-mid"><span class="bc-flag" id="htsFlagH"></span><div><div class="bc-tag" id="htsTag">Ende 1. Halbzeit</div><div class="bc-score" id="htsScore">0-0</div></div><span class="bc-flag" id="htsFlagA"></span></div>
+      <span class="bc-team" id="htsTeamA"></span>
+    </div>
+    <div class="bc-pill-row"><span class="bc-pill">Statistik</span></div>
+    <div class="bc-body" id="htsBody"></div>
+  </div>
+
+  <div id="topscorersCard" class="bigcard">
+    <div class="bc-header">
+      <span class="bc-team" id="tsTeamH"></span>
+      <div class="bc-mid"><span class="bc-flag" id="tsFlagH"></span><div><div class="bc-tag" id="tsTag">Ende 1. Halbzeit</div><div class="bc-score" id="tsScore">0-0</div></div><span class="bc-flag" id="tsFlagA"></span></div>
+      <span class="bc-team" id="tsTeamA"></span>
+    </div>
+    <div class="bc-pill-row"><span class="bc-pill">Top-Torschützen</span></div>
+    <div class="bc-body"><div class="scorer-cols"><div class="scorer-col" id="tsColH"></div><div class="scorer-col" id="tsColA"></div></div></div>
+  </div>
+
+  <div id="goaltimelineCard" class="bigcard">
+    <div class="bc-header">
+      <span class="bc-team" id="gtTeamH"></span>
+      <div class="bc-mid"><span class="bc-flag" id="gtFlagH"></span><div><div class="bc-tag" id="gtTag">Ende 1. Halbzeit</div><div class="bc-score" id="gtScore">0-0</div></div><span class="bc-flag" id="gtFlagA"></span></div>
+      <span class="bc-team" id="gtTeamA"></span>
+    </div>
+    <div class="bc-pill-row"><span class="bc-pill" id="gtPillLabel">1. Halbzeit</span></div>
+    <div class="bc-body">
+      <div class="timeline">
+        <div class="tl-axis" id="tlAxis"></div>
+        <div class="tl-rows">
+          <div class="tl-row home"><span class="tl-flag" id="tlFlagH"></span><div class="tl-bars" id="tlBarsH"></div></div>
+          <div class="tl-mid"></div>
+          <div class="tl-row away"><span class="tl-flag" id="tlFlagA"></span><div class="tl-bars" id="tlBarsA"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="attackchartCard" class="bigcard">
+    <div class="bc-header single">
+      <span class="bc-flag" id="acFlag"></span>
+      <span class="bc-team" id="acTeam"></span>
+    </div>
+    <div class="bc-pill-row" style="justify-content:flex-start;padding-left:46px"><span class="bc-pill">Angriffsauswertung</span></div>
+    <div class="bc-body">
+      <div class="attack-wrap">
+        <div class="attack-list">
+          <div class="al-row"><span class="al-label">Konter</span><span class="al-val" id="acFastbreak"></span></div>
+          <div class="al-row"><span class="al-label">7-Meter</span><span class="al-val" id="acSevenm"></span></div>
+          <div class="al-row"><span class="al-label">Durchbruch</span><span class="al-val" id="acBreakthrough"></span></div>
+          <div class="al-row"><span class="al-label">Distanzwurf</span><span class="al-val" id="acLongdistance"></span></div>
+        </div>
+        <div class="attack-fan" id="acFan"><div class="goal-icon"></div></div>
+      </div>
     </div>
   </div>
 
@@ -285,18 +396,27 @@
 
     el("scoreH").textContent = score.H;
     el("scoreA").textContent = score.A;
-    el("half").textContent = clock.half === 2 ? "2. Halbzeit" : "1. Halbzeit";
-    el("time").textContent = fmtClock(clock.ms);
+    const halftimeBreak = show.fulltime && show.fulltime.kind === "half";
+    if (halftimeBreak) { el("half").textContent = ""; el("time").textContent = "HALBZEIT"; }
+    else { el("half").textContent = clock.half === 2 ? "2. Halbzeit" : "1. Halbzeit"; el("time").textContent = fmtClock(clock.ms); }
 
     el("scorebug").classList.toggle("show", !!show.scorebug);
 
     const rt = el("roundTag");
-    if (show.scorebugIntro && m.runde) { rt.textContent = m.runde; rt.classList.remove("hidden"); }
+    if ((show.scorebugIntro || halftimeBreak) && m.runde) { rt.textContent = m.runde; rt.classList.remove("hidden"); }
     else rt.classList.add("hidden");
 
     const vn = el("venue");
-    if (show.scorebugIntro && m.spielort) { vn.textContent = m.spielort; vn.classList.remove("hidden"); }
+    if ((show.scorebugIntro || halftimeBreak) && m.spielort) { vn.textContent = m.spielort; vn.classList.remove("hidden"); }
     else vn.classList.add("hidden");
+
+    const bp = el("breakPill");
+    if (halftimeBreak) {
+      const totalMs = Number(m.halbzeitpause_min || 10) * 60000;
+      const remaining = Math.max(0, totalMs - (Date.now() - show.fulltime.startedAt));
+      bp.textContent = fmtClock(remaining);
+      bp.classList.remove("hidden");
+    } else bp.classList.add("hidden");
 
     if (show.goal) {
       const first = show.goal.first || "";
@@ -319,6 +439,10 @@
     renderReferees(state);
     renderLower(state);
     renderStatcard(state);
+    renderHalftimeStats(state);
+    renderTopscorers(state);
+    renderGoalTimeline(state);
+    renderAttackChart(state);
     renderSlomo(state);
   }
 
@@ -437,6 +561,126 @@
     el("scTotal").textContent = item.total;
     el("scPct").textContent = item.pct;
     el("scPct").classList.toggle("hidden", !item.pct);
+  }
+
+  // Gemeinsamer Kopf der Vollbild-Karten (Halbzeit-Statistik, Top-Torschützen, Tor-Verteilung): Teams, Flaggen, Spielstand
+  function fillBcHeader(prefix, state, tagLabel) {
+    const { data, score } = state;
+    const m = data.match || {}, d = data.design || {};
+    el(prefix + "TeamH").textContent = m.team_home || "Heim";
+    el(prefix + "TeamA").textContent = m.team_away || "Gast";
+    setCrest(el(prefix + "FlagH"), m.kurz_home || "H", d.home_color, d.logo_home);
+    setCrest(el(prefix + "FlagA"), m.kurz_away || "A", d.away_color, d.logo_away);
+    el(prefix + "Score").textContent = `${score.H}-${score.A}`;
+    const tagEl = document.getElementById(prefix + "Tag");
+    if (tagEl && tagLabel) tagEl.textContent = tagLabel;
+  }
+
+  // Halbzeit-Statistik: Vollbild-Tabelle, von Hand gepflegte Zeilen + automatisch mitgezählte Konter/Paraden
+  function renderHalftimeStats(state) {
+    const { show, timeoutStatRows, fastbreaks, saves } = state;
+    el("halftimeStatsCard").classList.toggle("show", !!show.halftimeStats);
+    if (!show.halftimeStats) return;
+    fillBcHeader("hts", state, "Ende 1. Halbzeit");
+    const r = timeoutStatRows;
+    const pct = (made, att) => (att ? Math.round((made / att) * 100) : 0);
+    const rows = [
+      [r.shooting.H || "–", "Wurfquote", r.shooting.A || "–"],
+      [`${fastbreaks.H.made}/${fastbreaks.H.att} | ${pct(fastbreaks.H.made, fastbreaks.H.att)}%`, "Konter", `${fastbreaks.A.made}/${fastbreaks.A.att} | ${pct(fastbreaks.A.made, fastbreaks.A.att)}%`],
+      [`${saves.H.made}/${saves.H.shots} | ${pct(saves.H.made, saves.H.shots)}%`, "Torhüterparaden", `${saves.A.made}/${saves.A.shots} | ${pct(saves.A.made, saves.A.shots)}%`],
+      [r.turnovers.H || "–", "Ballverluste", r.turnovers.A || "–"],
+      [r.suspensions.H || "–", "Zeitstrafen", r.suspensions.A || "–"],
+      [r.duration.H ? r.duration.H + "s" : "–", "Angriffsdauer", r.duration.A ? r.duration.A + "s" : "–"],
+    ];
+    el("htsBody").innerHTML = rows.map(([h, label, a]) =>
+      `<div class="stat-row"><span class="stat-val">${h}</span><span class="stat-label">${label}</span><span class="stat-val">${a}</span></div>`).join("");
+  }
+
+  // Top-Torschützen: automatisch aus den Tor-Events berechnet, je Team die 5 besten Werferinnen/Werfer
+  function renderTopscorers(state) {
+    const { show, events, data } = state;
+    el("topscorersCard").classList.toggle("show", !!show.topscorers);
+    if (!show.topscorers) return;
+    fillBcHeader("ts", state, "Ende 1. Halbzeit");
+    for (const team of ["H", "A"]) {
+      const tally = new Map();
+      events.filter((e) => e.type === "goal" && e.team === team && e.nr != null).forEach((e) => {
+        const key = e.nr;
+        const cur = tally.get(key) || { nr: e.nr, name: e.name, count: 0 };
+        cur.count += 1;
+        tally.set(key, cur);
+      });
+      const top = [...tally.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+      const roster = data.players.filter((p) => p.team === team);
+      const html = top.map((t) => {
+        const p = roster.find((x) => x.nr === t.nr);
+        const first = p ? p.first : "";
+        return `<div class="scorer-row"><span class="nr">${t.nr}</span><span class="name">${first} <b>${(t.name || "").toUpperCase()}</b></span><span class="goals">${t.count}</span></div>`;
+      }).join("") || `<div class="scorer-row"><span class="name">keine Tore</span></div>`;
+      el("ts" + (team === "H" ? "ColH" : "ColA")).innerHTML = html;
+    }
+  }
+
+  // Tor-Verteilung: Balkendiagramm je Minute der 1. Halbzeit, automatisch aus den Tor-Events berechnet (Balken wachsen proportional)
+  function renderGoalTimeline(state) {
+    const { show, events, data } = state;
+    el("goaltimelineCard").classList.toggle("show", !!show.goaltimeline);
+    if (!show.goaltimeline) return;
+    fillBcHeader("gt", state, "Ende 1. Halbzeit");
+    const halfMin = Number((data.match || {}).halbzeit_min || 30);
+    el("gtPillLabel").textContent = "1. Halbzeit";
+    el("tlAxis").innerHTML = ["START", `${Math.round(halfMin / 3)} MIN`, `${Math.round((halfMin / 3) * 2)} MIN`, `${halfMin} MIN`]
+      .map((t) => `<span>${t}</span>`).join("");
+    setCrest(el("tlFlagH"), (data.match || {}).kurz_home || "H", (data.design || {}).home_color, (data.design || {}).logo_home);
+    setCrest(el("tlFlagA"), (data.match || {}).kurz_away || "A", (data.design || {}).away_color, (data.design || {}).logo_away);
+
+    const byMinute = { H: new Array(halfMin + 1).fill(0), A: new Array(halfMin + 1).fill(0) };
+    events.filter((e) => e.type === "goal").forEach((e) => {
+      const min = Math.min(halfMin, Math.max(0, parseInt(e.minute, 10) - 1 || 0));
+      if (byMinute[e.team]) byMinute[e.team][min] += 1;
+    });
+    const maxCount = Math.max(1, ...byMinute.H, ...byMinute.A);
+    const bars = (arr) => arr.map((c, min) => {
+      if (!c) return "";
+      const left = (min / halfMin) * 100;
+      const heightPct = (c / maxCount) * 100;
+      return `<div class="tl-bar" style="left:${left}%;height:${heightPct}%"></div>`;
+    }).join("");
+    el("tlBarsH").innerHTML = bars(byMinute.H);
+    el("tlBarsA").innerHTML = bars(byMinute.A);
+  }
+
+  // Angriffsauswertung (Attack Chart): je Team, Zonen-Fächer + Konter (automatisch)/7-Meter/Durchbruch/Distanzwurf (von Hand)
+  const ZONE_POS = [
+    { left: "4%", top: "78%" }, { left: "15%", top: "46%" }, { left: "32%", top: "18%" }, { left: "50%", top: "6%" },
+    { left: "68%", top: "18%" }, { left: "85%", top: "46%" }, { left: "96%", top: "78%" },
+  ];
+  function renderAttackChart(state) {
+    const { show, data, attackChart, fastbreaks } = state;
+    const active = show.attackchart;
+    el("attackchartCard").classList.toggle("show", !!active);
+    if (!active) return;
+    const m = data.match || {}, d = data.design || {};
+    const t = active.team;
+    el("acTeam").textContent = t === "H" ? (m.team_home || "Heim") : (m.team_away || "Gast");
+    setCrest(el("acFlag"), t === "H" ? (m.kurz_home || "H") : (m.kurz_away || "A"), t === "H" ? d.home_color : d.away_color, t === "H" ? d.logo_home : d.logo_away);
+    const fb = fastbreaks[t];
+    const pct = (made, att) => (att ? Math.round((made / att) * 100) : 0);
+    el("acFastbreak").textContent = `${fb.made}/${fb.att} | ${pct(fb.made, fb.att)}%`;
+    const ac = attackChart[t];
+    el("acSevenm").textContent = ac.sevenm || "–";
+    el("acBreakthrough").textContent = ac.breakthrough || "–";
+    el("acLongdistance").textContent = ac.longdistance || "–";
+    const fan = el("acFan");
+    fan.querySelectorAll(".zone-pill").forEach((e) => e.remove());
+    ac.zones.forEach((val, i) => {
+      const pos = ZONE_POS[i];
+      const pill = document.createElement("div");
+      pill.className = "zone-pill";
+      pill.style.left = pos.left; pill.style.top = pos.top;
+      pill.textContent = val || "–";
+      fan.appendChild(pill);
+    });
   }
 
   let lastSlomoId = null;

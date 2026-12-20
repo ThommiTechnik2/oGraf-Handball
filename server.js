@@ -68,12 +68,17 @@ const state = {
   timeoutStatRows: { // kurze Spielstatistik während eines Timeouts, von Hand in der Steuerung gepflegt
     shooting: { H: "", A: "" }, turnovers: { H: "", A: "" }, suspensions: { H: "", A: "" }, duration: { H: "", A: "" },
   },
+  attackChart: { // Angriffsauswertung je Team: Freitext (z. B. "5/6 | 83%"), von Hand gepflegt; 7 Zonen von links nach rechts
+    H: { sevenm: "", breakthrough: "", longdistance: "", zones: ["", "", "", "", "", "", ""] },
+    A: { sevenm: "", breakthrough: "", longdistance: "", zones: ["", "", "", "", "", "", ""] },
+  },
   show: {
     scorebug: false, scorebugIntro: false, lineupH: false, lineupA: false, referees: false,
     lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null, slomo: null,
     sub: null, fulltime: null, results: null, social: null, statkarte: null,
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
     emptygoal: { H: false, A: false },
+    topscorers: false, goaltimeline: false, halftimeStats: false, attackchart: null,
   },
   events: [], // Karten/Zeitstrafen/Wechsel (für Companion-Anzeige und Verlauf)
 };
@@ -130,6 +135,7 @@ function publicState() {
     saves: state.saves,
     passes: state.passes,
     timeoutStatRows: state.timeoutStatRows,
+    attackChart: state.attackChart,
     show: state.show,
     pendingOut: typeof pendingOut !== "undefined" && pendingOut ? fmt(pendingOut.p) : null,
     events: state.events.slice(-20),
@@ -302,6 +308,7 @@ app.get("/api/select/nr/:team/:nr", (req, res) => {
 const TOGGLES = {
   scorebug: "scorebug", "lineup-h": "lineupH", "lineup-a": "lineupA", referees: "referees",
   konter: "konter", "last-goal": "lastgoal", paraden: "paraden", "timeout-stats": "timeoutStats",
+  "top-scorers": "topscorers", "goal-timeline": "goaltimeline", "halftime-stats": "halftimeStats",
 };
 app.get("/api/show/:name{/:mode}", (req, res) => {
   const key = TOGGLES[req.params.name];
@@ -339,6 +346,29 @@ app.get("/api/timeoutstats/:key/:team/:value", (req, res) => {
   state.timeoutStatRows[key][t] = value;
   ok(res, { timeoutStatRows: state.timeoutStatRows });
 });
+// Angriffsauswertung (Attack Chart): 7-M-Wurf/Durchbruch/Distanzwurf + 7 Zonen von links nach rechts, alles Freitext von Hand
+const ATTACKCHART_FIELDS = ["sevenm", "breakthrough", "longdistance"];
+app.get("/api/attackchart/:team/field/:key/:value", (req, res) => {
+  const t = teamOf(req.params.team);
+  if (!ATTACKCHART_FIELDS.includes(req.params.key)) return bad(res, "unbekanntes Feld");
+  state.attackChart[t][req.params.key] = req.params.value;
+  ok(res, { attackChart: state.attackChart });
+});
+app.get("/api/attackchart/:team/zone/:idx/:value", (req, res) => {
+  const t = teamOf(req.params.team);
+  const idx = Number(req.params.idx);
+  if (!(idx >= 0 && idx < 7)) return bad(res, "Zone muss 0–6 sein");
+  state.attackChart[t].zones[idx] = req.params.value;
+  ok(res, { attackChart: state.attackChart });
+});
+app.get("/api/attackchart/:team/show{/:mode}", (req, res) => {
+  const t = teamOf(req.params.team);
+  const mode = req.params.mode || "toggle";
+  const active = state.show.attackchart && state.show.attackchart.team === t;
+  state.show.attackchart = mode === "off" || (mode !== "on" && active) ? null : { team: t };
+  ok(res);
+});
+
 app.get("/api/timeout/reset", (req, res) => {
   const n = Number(data.match.timeouts_je_team || 3);
   state.timeouts = { H: n, A: n };
@@ -503,7 +533,7 @@ app.get("/api/sub/hide", (req, res) => { state.show.sub = null; ok(res); });
 app.get("/api/fulltime{/:mode}", (req, res) => {
   const mode = req.params.mode || "final";
   if (mode === "off" || (state.show.fulltime && state.show.fulltime.kind === mode)) state.show.fulltime = null;
-  else state.show.fulltime = { kind: mode === "half" ? "half" : "final" };
+  else state.show.fulltime = { kind: mode === "half" ? "half" : "final", startedAt: nowMs() };
   ok(res);
 });
 
@@ -534,6 +564,7 @@ app.get("/api/hide-all", (req, res) => {
     sub: null, fulltime: null, results: null, social: null, statkarte: null,
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
     emptygoal: { H: false, A: false },
+    topscorers: false, goaltimeline: false, halftimeStats: false, attackchart: null,
   });
   ok(res);
 });

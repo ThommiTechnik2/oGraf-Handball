@@ -53,6 +53,9 @@
       <button data-api="show/konter/toggle" data-key="konter">Konter</button>
       <button data-api="show/paraden/toggle" data-key="paraden">Paraden</button>
       <button data-api="show/last-goal/toggle" data-key="lastgoal">Zeit seit letztem Tor</button>
+      <button data-api="show/halftime-stats/toggle" data-key="halftimeStats">Halbzeit-Statistik</button>
+      <button data-api="show/top-scorers/toggle" data-key="topscorers">Top-Torschützen</button>
+      <button data-api="show/goal-timeline/toggle" data-key="goaltimeline">Tor-Verteilung</button>
       <button class="big warn" data-api="hide-all">Alles aus</button>
     </div>
   </section>
@@ -75,6 +78,23 @@
     <h2>Leeres Tor / Gespielte Pässe</h2>
     <div class="row"><span class="lbl" id="egH">Heim</span><button data-api="emptygoal/H/toggle" data-key="eg-h">Leeres Tor</button><button data-api="passes/H/plus">Pass +1</button><button data-api="passes/H/reset">0</button></div>
     <div class="row"><span class="lbl" id="egA">Gast</span><button data-api="emptygoal/A/toggle" data-key="eg-a">Leeres Tor</button><button data-api="passes/A/plus">Pass +1</button><button data-api="passes/A/reset">0</button></div>
+  </section>
+
+  <section class="wide">
+    <h2>Halbzeit-Ablauf</h2>
+    <div class="g">
+      <button class="big" id="htStart">Start</button>
+      <button class="big" id="htNext">Nächste</button>
+      <button class="big warn" id="htStop">Stop (sanft ausblenden)</button>
+    </div>
+    <p class="sel-info" id="htLabel">bereit</p>
+    <small>Blendet nacheinander ein: Halbzeitstand → Statistik → Top-Torschützen → Tor-Verteilung → Angriffsauswertung Heim → Angriffsauswertung Gast. Ohne Statistiker vor Ort einfach durchklicken – fehlende Werte zeigen „–".</small>
+  </section>
+
+  <section class="wide">
+    <h2>Angriffsauswertung (Attack Chart)</h2>
+    <div class="g"><button data-api="attackchart/H/show/toggle" data-key="ac-h">Heim einblenden</button><button data-api="attackchart/A/show/toggle" data-key="ac-a">Gast einblenden</button><button data-api="attackchart/H/show/off">Ausblenden</button></div>
+    <div id="acFields"></div>
   </section>
 
   <section>
@@ -198,16 +218,63 @@ function buildToStats(st) {
   });
 }
 
+const ZONE_LABELS = ["Außen links", "Rückraum links", "Rückraum Mitte-Links", "Rückraum Mitte", "Rückraum Mitte-Rechts", "Rückraum rechts", "Außen rechts"];
+let acBuilt = false;
+function buildAcFields(st) {
+  if (acBuilt) return;
+  acBuilt = true;
+  const style = "width:90px;padding:6px;background:#0c0e14;color:#fff;border:1px solid var(--line);border-radius:6px";
+  const fieldRow = (team, key, label) => `<div class="row"><span class="lbl">${esc(label)}</span><input data-ack="field" data-act="${team}" data-ackey="${key}" value="${esc(st.attackChart[team][key])}" style="${style}"></div>`;
+  const zoneRows = (team) => ZONE_LABELS.map((label, i) => `<div class="row"><span class="lbl">${esc(label)}</span><input data-ack="zone" data-act="${team}" data-ackey="${i}" value="${esc(st.attackChart[team].zones[i])}" style="${style}"></div>`).join("");
+  $("acFields").innerHTML = ["H", "A"].map((t) => `
+    <h2 style="margin-top:14px">${t === "H" ? "Heim" : "Gast"}</h2>
+    ${fieldRow(t, "sevenm", "7-Meter")}${fieldRow(t, "breakthrough", "Durchbruch")}${fieldRow(t, "longdistance", "Distanzwurf")}
+    <small>Zonen (links → rechts), Format z. B. „5/6 | 83%":</small>
+    ${zoneRows(t)}
+  `).join("");
+  $("acFields").addEventListener("change", (e) => {
+    const inp = e.target.closest("input[data-ack]");
+    if (!inp) return;
+    const kind = inp.dataset.ack, t = inp.dataset.act, key = inp.dataset.ackey;
+    call(`attackchart/${t}/${kind === "zone" ? "zone" : "field"}/${key}/${encodeURIComponent(inp.value)}`);
+  });
+}
+
+const HALFTIME_SEQ = [
+  { label: "Halbzeitstand", on: "fulltime/half", off: "fulltime/off" },
+  { label: "Statistik", on: "show/halftime-stats/on", off: "show/halftime-stats/off" },
+  { label: "Top-Torschützen", on: "show/top-scorers/on", off: "show/top-scorers/off" },
+  { label: "Tor-Verteilung", on: "show/goal-timeline/on", off: "show/goal-timeline/off" },
+  { label: "Angriffsauswertung Heim", on: "attackchart/H/show/on", off: "attackchart/H/show/off" },
+  { label: "Angriffsauswertung Gast", on: "attackchart/A/show/on", off: "attackchart/A/show/off" },
+];
+let htIdx = -1;
+function htUpdateLabel() {
+  $("htLabel").textContent = htIdx < 0 ? "bereit" : `Schritt ${htIdx + 1}/${HALFTIME_SEQ.length}: ${HALFTIME_SEQ[htIdx].label}`;
+}
+function htHideCurrent() { if (htIdx >= 0) call(HALFTIME_SEQ[htIdx].off); }
+$("htStart").onclick = () => { htHideCurrent(); htIdx = 0; call(HALFTIME_SEQ[htIdx].on); htUpdateLabel(); };
+$("htNext").onclick = () => {
+  if (htIdx < 0) return;
+  htHideCurrent();
+  if (htIdx >= HALFTIME_SEQ.length - 1) { htIdx = -1; htUpdateLabel(); return; }
+  htIdx += 1; call(HALFTIME_SEQ[htIdx].on); htUpdateLabel();
+};
+$("htStop").onclick = () => { htHideCurrent(); htIdx = -1; htUpdateLabel(); };
+
 function render(st) {
   S = st;
   const sig = JSON.stringify([st.data.presets, st.data.results, st.data.social, st.data.statcards, st.data.match]);
   if (sig !== built) { built = sig; build(st); }
   buildToStats(st);
+  buildAcFields(st);
   const sh = st.show, active = {
     scorebug: sh.scorebug, lineupH: sh.lineupH, lineupA: sh.lineupA, referees: sh.referees, player: sh.player, card: sh.card, sub: sh.sub, sevenm: sh.sevenm,
     "to-h": sh.timeout && sh.timeout.team === "H", "to-a": sh.timeout && sh.timeout.team === "A",
     "ft-half": sh.fulltime && sh.fulltime.kind === "half", "ft-final": sh.fulltime && sh.fulltime.kind === "final",
+    "ac-h": sh.attackchart && sh.attackchart.team === "H", "ac-a": sh.attackchart && sh.attackchart.team === "A",
     konter: sh.konter, paraden: sh.paraden, lastgoal: sh.lastgoal, timeoutStats: sh.timeoutStats,
+    halftimeStats: sh.halftimeStats, topscorers: sh.topscorers, goaltimeline: sh.goaltimeline,
     "eg-h": sh.emptygoal && sh.emptygoal.H, "eg-a": sh.emptygoal && sh.emptygoal.A,
   };
   if (sh.lowerthird) active["lt-" + sh.lowerthird.key] = true;
