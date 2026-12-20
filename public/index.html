@@ -31,24 +31,23 @@
   .half { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #888; text-transform: uppercase; }
   .time { font-size: 26px; font-weight: 900; color: #111; font-variant-numeric: tabular-nums; }
 
-  .venue { display: block; margin-top: 8px; background: #000; color: #fff; font-weight: 700; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; padding: 6px 26px; border-radius: 8px; }
+  .venue { display: block; margin-top: 8px; background: #2b2e32; color: #fff; font-weight: 700; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; padding: 6px 26px; border-radius: 8px; }
   .venue.hidden { display: none; }
 
-  .goalline { display: inline-flex; align-items: stretch; margin-top: 8px; background: #000; border-radius: 8px; overflow: hidden; }
-  .goalline.hidden { display: none; }
-  .goalline .gl-who { display: flex; align-items: center; gap: 8px; padding: 7px 20px; font-size: 18px; font-weight: 600; color: #fff; white-space: nowrap; }
-  .goalline .gl-who .num { font-weight: 800; }
-  .goalline .gl-who b { font-weight: 800; }
-  .goalline .gl-div { width: 1px; background: rgba(255,255,255,.25); }
-  .goalline .gl-tag { display: flex; align-items: center; padding: 7px 20px; font-size: 18px; font-weight: 800; color: #fff; text-transform: uppercase; white-space: nowrap; }
+  /* Tor-/Karten-Einblendung: liegt hinter dem Spielstand und fährt dort heraus/hinein,
+     statt den Spielstand beim Ein-/Ausblenden zu verschieben (Bug-Box bleibt an fester Position). */
+  .bug-wrap { position: relative; }
+  .bug { position: relative; z-index: 2; }
+  .insert-clip { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); overflow: hidden; z-index: 1; }
 
-  .cardline { display: inline-flex; align-items: stretch; margin-top: 8px; background: #000; border-radius: 8px; overflow: hidden; }
-  .cardline.hidden { display: none; }
-  .cardline .gl-who { display: flex; align-items: center; gap: 8px; padding: 7px 20px; font-size: 18px; font-weight: 600; color: #fff; white-space: nowrap; }
-  .cardline .gl-who .num { font-weight: 800; }
-  .cardline .gl-who b { font-weight: 800; }
-  .cardline .gl-div { width: 1px; background: rgba(255,255,255,.25); }
-  .cardline .gl-tag { display: flex; align-items: center; gap: 10px; padding: 7px 20px; font-size: 18px; font-weight: 800; color: #fff; text-transform: uppercase; white-space: nowrap; }
+  .goalline, .cardline { display: inline-flex; align-items: stretch; margin-top: 8px; background: #2b2e32; border-radius: 8px; overflow: hidden; transform: translateY(-120%); opacity: 0; transition: transform .28s ease, opacity .2s ease; }
+  .goalline.hidden, .cardline.hidden { display: none; }
+  .goalline.show, .cardline.show { transform: translateY(0); opacity: 1; }
+  .goalline .gl-who, .cardline .gl-who { display: flex; align-items: center; gap: 8px; padding: 7px 20px; font-size: 18px; font-weight: 600; color: #fff; white-space: nowrap; }
+  .goalline .gl-who .num, .cardline .gl-who .num { font-weight: 800; }
+  .goalline .gl-who b, .cardline .gl-who b { font-weight: 800; }
+  .goalline .gl-div, .cardline .gl-div { width: 1px; background: rgba(255,255,255,.25); }
+  .goalline .gl-tag, .cardline .gl-tag { display: flex; align-items: center; gap: 10px; padding: 7px 20px; font-size: 18px; font-weight: 800; color: #fff; text-transform: uppercase; white-space: nowrap; }
   .cardline .swatch { width: 16px; height: 22px; border-radius: 2px; }
   .cardline .swatch.yellow { background: #f2c200; }
   .cardline .swatch.red { background: #e5202c; }
@@ -133,25 +132,29 @@
 
   <div id="scorebug">
     <div class="round-tag hidden" id="roundTag"></div>
-    <div class="bug">
-      <div class="side home">
-        <span class="flag" id="flagH"></span>
-        <span id="codeH"></span>
+    <div class="bug-wrap">
+      <div class="bug">
+        <div class="side home">
+          <span class="flag" id="flagH"></span>
+          <span id="codeH"></span>
+        </div>
+        <div class="score" id="scoreH">0</div>
+        <div class="clockbox">
+          <div class="half" id="half">1. HALBZEIT</div>
+          <div class="time" id="time">00:00</div>
+        </div>
+        <div class="score" id="scoreA">0</div>
+        <div class="side away">
+          <span id="codeA"></span>
+          <span class="flag" id="flagA"></span>
+        </div>
       </div>
-      <div class="score" id="scoreH">0</div>
-      <div class="clockbox">
-        <div class="half" id="half">1. HALBZEIT</div>
-        <div class="time" id="time">00:00</div>
-      </div>
-      <div class="score" id="scoreA">0</div>
-      <div class="side away">
-        <span id="codeA"></span>
-        <span class="flag" id="flagA"></span>
+      <div class="insert-clip">
+        <div class="goalline hidden" id="goalline"></div>
+        <div class="cardline hidden" id="cardline"></div>
       </div>
     </div>
     <div class="venue hidden" id="venue"></div>
-    <div class="goalline hidden" id="goalline"></div>
-    <div class="cardline hidden" id="cardline"></div>
   </div>
 
   <div id="lineup" class="lineup">
@@ -213,6 +216,23 @@
     else { elm.style.background = color || "#555"; elm.innerHTML = ""; elm.textContent = code || ""; }
   }
 
+  // Tor-/Karten-Einblendung: fährt hinter dem Spielstand heraus (show) bzw. fährt dort
+  // wieder hinein, bevor sie aus dem Layout genommen wird (SLIDE_MS = Transition-Dauer oben in CSS).
+  const SLIDE_MS = 280;
+  const slideTimers = {};
+  function slideInsert(elm, html) {
+    if (html != null) {
+      clearTimeout(slideTimers[elm.id]);
+      elm.innerHTML = html;
+      elm.classList.remove("hidden");
+      void elm.offsetWidth; // Reflow erzwingen, damit die Transition beim Wiedereinblenden sauber startet
+      elm.classList.add("show");
+    } else if (elm.classList.contains("show")) {
+      elm.classList.remove("show");
+      slideTimers[elm.id] = setTimeout(() => elm.classList.add("hidden"), SLIDE_MS);
+    }
+  }
+
   function render(state) {
     const { data, score, clock, show } = state;
     const m = data.match || {};
@@ -238,22 +258,18 @@
     if (show.scorebugIntro && m.spielort) { vn.textContent = m.spielort; vn.classList.remove("hidden"); }
     else vn.classList.add("hidden");
 
-    const gl = el("goalline");
     if (show.goal) {
       const first = show.goal.first || "";
       const last = (show.goal.name || "").toUpperCase();
-      gl.innerHTML = `<span class="gl-who"><span class="num">${show.goal.nr ?? "–"}</span>${first} <b>${last}</b></span><span class="gl-div"></span><span class="gl-tag">${show.goal.count}. Tor</span>`;
-      gl.classList.remove("hidden");
-    } else gl.classList.add("hidden");
+      slideInsert(el("goalline"), `<span class="gl-who"><span class="num">${show.goal.nr ?? "–"}</span>${first} <b>${last}</b></span><span class="gl-div"></span><span class="gl-tag">${show.goal.count}. Tor</span>`);
+    } else slideInsert(el("goalline"), null);
 
-    const cl = el("cardline");
     if (show.card) {
       const first = show.card.first || "";
       const last = (show.card.name || "").toUpperCase();
       const label = show.card.color === "red" ? "Rote Karte" : "Gelbe Karte";
-      cl.innerHTML = `<span class="gl-who"><span class="num">${show.card.nr ?? "–"}</span>${first} <b>${last}</b></span><span class="gl-div"></span><span class="gl-tag"><span class="swatch ${show.card.color}"></span>${label}</span>`;
-      cl.classList.remove("hidden");
-    } else cl.classList.add("hidden");
+      slideInsert(el("cardline"), `<span class="gl-who"><span class="num">${show.card.nr ?? "–"}</span>${first} <b>${last}</b></span><span class="gl-div"></span><span class="gl-tag"><span class="swatch ${show.card.color}"></span>${label}</span>`);
+    } else slideInsert(el("cardline"), null);
 
     renderLineup(state);
     renderReferees(state);
