@@ -50,8 +50,31 @@
     <div class="g" id="show"></div>
     <div class="g" style="margin-top:10px">
       <button data-api="slomo">Slomo-Trenner</button>
+      <button data-api="show/konter/toggle" data-key="konter">Konter</button>
+      <button data-api="show/paraden/toggle" data-key="paraden">Paraden</button>
+      <button data-api="show/last-goal/toggle" data-key="lastgoal">Zeit seit letztem Tor</button>
       <button class="big warn" data-api="hide-all">Alles aus</button>
     </div>
+  </section>
+
+  <section>
+    <h2>Konter</h2>
+    <div class="row"><span class="lbl" id="knH">Heim</span><button data-api="konter/H/made">Verwandelt</button><button data-api="konter/H/miss">Verfehlt</button></div>
+    <div class="row"><span class="lbl" id="knA">Gast</span><button data-api="konter/A/made">Verwandelt</button><button data-api="konter/A/miss">Verfehlt</button></div>
+    <div class="g"><button data-api="konter/reset">Zähler zurücksetzen</button></div>
+  </section>
+
+  <section>
+    <h2>Paraden</h2>
+    <div class="row"><span class="lbl" id="svH">Heim</span><button data-api="saves/H/made">Gehalten</button><button data-api="saves/H/miss">Gegentor/Wurf</button></div>
+    <div class="row"><span class="lbl" id="svA">Gast</span><button data-api="saves/A/made">Gehalten</button><button data-api="saves/A/miss">Gegentor/Wurf</button></div>
+    <div class="g"><button data-api="saves/reset">Zähler zurücksetzen</button></div>
+  </section>
+
+  <section>
+    <h2>Leeres Tor / Gespielte Pässe</h2>
+    <div class="row"><span class="lbl" id="egH">Heim</span><button data-api="emptygoal/H/toggle" data-key="eg-h">Leeres Tor</button><button data-api="passes/H/plus">Pass +1</button><button data-api="passes/H/reset">0</button></div>
+    <div class="row"><span class="lbl" id="egA">Gast</span><button data-api="emptygoal/A/toggle" data-key="eg-a">Leeres Tor</button><button data-api="passes/A/plus">Pass +1</button><button data-api="passes/A/reset">0</button></div>
   </section>
 
   <section>
@@ -81,7 +104,9 @@
     <h2>Team-Time-outs</h2>
     <div class="row"><span class="lbl" id="toH">Heim</span><button data-api="timeout/H" data-key="to-h">Time-out <span id="toHn">(3)</span></button></div>
     <div class="row"><span class="lbl" id="toA">Gast</span><button data-api="timeout/A" data-key="to-a">Time-out <span id="toAn">(3)</span></button></div>
-    <div class="g"><button data-api="timeout/reset">Zähler zurücksetzen</button></div>
+    <div class="g"><button data-api="timeout/reset">Zähler zurücksetzen</button><button data-api="show/timeout-stats/toggle" data-key="timeoutStats">Statistik einblenden</button></div>
+    <small>Statistik-Zeilen (Heim / Gast), vor dem Einblenden eintragen:</small>
+    <div id="toStats"></div>
   </section>
 
   <section class="wide">
@@ -158,14 +183,32 @@ function build(st) {
 }
 function mmss(ms) { const t = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); }
 
+const TS_ROWS = [["shooting", "Wurfquote"], ["turnovers", "Ballverluste"], ["suspensions", "Zeitstrafen"], ["duration", "Angriffsdauer (Sek.)"]];
+let toStatsBuilt = false;
+function buildToStats(st) {
+  if (toStatsBuilt) return;
+  toStatsBuilt = true;
+  const r = st.timeoutStatRows;
+  const inp = (k, t) => `<input data-tsk="${k}" data-tst="${t}" value="${esc(r[k][t])}" style="width:70px;padding:6px;background:#0c0e14;color:#fff;border:1px solid var(--line);border-radius:6px">`;
+  $("toStats").innerHTML = TS_ROWS.map(([k, label]) => `<div class="row"><span class="lbl">${esc(label)}</span>${inp(k, "H")}${inp(k, "A")}</div>`).join("");
+  $("toStats").addEventListener("change", (e) => {
+    const el = e.target.closest("input[data-tsk]");
+    if (!el) return;
+    call(`timeoutstats/${el.dataset.tsk}/${el.dataset.tst}/${encodeURIComponent(el.value)}`);
+  });
+}
+
 function render(st) {
   S = st;
   const sig = JSON.stringify([st.data.presets, st.data.results, st.data.social, st.data.statcards, st.data.match]);
   if (sig !== built) { built = sig; build(st); }
+  buildToStats(st);
   const sh = st.show, active = {
     scorebug: sh.scorebug, lineupH: sh.lineupH, lineupA: sh.lineupA, referees: sh.referees, player: sh.player, card: sh.card, sub: sh.sub, sevenm: sh.sevenm,
     "to-h": sh.timeout && sh.timeout.team === "H", "to-a": sh.timeout && sh.timeout.team === "A",
     "ft-half": sh.fulltime && sh.fulltime.kind === "half", "ft-final": sh.fulltime && sh.fulltime.kind === "final",
+    konter: sh.konter, paraden: sh.paraden, lastgoal: sh.lastgoal, timeoutStats: sh.timeoutStats,
+    "eg-h": sh.emptygoal && sh.emptygoal.H, "eg-a": sh.emptygoal && sh.emptygoal.A,
   };
   if (sh.lowerthird) active["lt-" + sh.lowerthird.key] = true;
   if (sh.results) active["res-" + sh.results.id] = true;

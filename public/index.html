@@ -52,6 +52,39 @@
   .cardline .swatch.yellow { background: #f2c200; }
   .cardline .swatch.red { background: #e5202c; }
 
+  /* Konter / Paraden / Zeit seit letztem Tor: weißer Streifen im selben Einblend-Schacht wie Tor/Karte */
+  .substat, .timeoutstats { display: flex; flex-direction: column; margin-top: 8px; background: #fff; border-radius: 8px; overflow: hidden; transform: translateY(-120%); opacity: 0; transition: transform .28s ease, opacity .2s ease; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .substat.hidden, .timeoutstats.hidden { display: none; }
+  .substat.show, .timeoutstats.show { transform: translateY(0); opacity: 1; }
+  .substat { flex-direction: row; align-items: stretch; }
+  .substat .ss-val { padding: 8px 26px; font-size: 20px; font-weight: 800; color: #111; white-space: nowrap; }
+  .substat .ss-label { padding: 8px 20px; font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #555; white-space: nowrap; border-left: 1px solid #eee; border-right: 1px solid #eee; }
+  .timeoutstats { min-width: 480px; }
+  .timeoutstats .ts-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 26px; font-size: 16px; font-weight: 700; color: #111; border-top: 1px solid #eee; }
+  .timeoutstats .ts-row:first-child { border-top: none; }
+  .timeoutstats .ts-row .ts-label { font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #777; }
+
+  /* Team-Time-out: Dauer-Pille, wandert beim Einblenden der Statistik-Tabelle von unter- nach oberhalb des Spielstands */
+  .tto-pill { position: absolute; top: 100%; margin-top: 64px; background: #fff; color: #111; font-weight: 800; font-size: 15px; letter-spacing: .03em; padding: 7px 18px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.3); white-space: nowrap; opacity: 0; transition: opacity .2s ease, top .25s ease, bottom .25s ease; }
+  .tto-pill.hidden { display: none; }
+  .tto-pill.show { opacity: 1; }
+  .tto-pill.team-h { left: 10px; }
+  .tto-pill.team-a { right: 10px; }
+  .tto-pill.stats-mode { top: auto; bottom: 100%; margin-top: 0; margin-bottom: 16px; }
+
+  /* Zeitstrafen: rote Pillen oberhalb des Spielstands, stapeln sich pro Team bei mehreren aktiven Strafen */
+  .susp-stack { position: absolute; bottom: 100%; display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .susp-stack.left { left: 10px; align-items: flex-start; }
+  .susp-stack.right { right: 10px; align-items: flex-end; }
+  .susp-pill { background: #e5202c; color: #fff; font-weight: 800; font-size: 14px; padding: 6px 14px; border-radius: 14px; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,.3); }
+
+  /* Leeres Tor + Gespielte Pässe: weiße Pille unterhalb der jeweiligen Team-Seite */
+  .empty-pill { position: absolute; top: 100%; margin-top: 8px; background: #fff; color: #111; font-weight: 800; font-size: 14px; letter-spacing: .03em; padding: 6px 16px; border-radius: 14px; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,.3); opacity: 0; transition: opacity .2s ease; }
+  .empty-pill.hidden { display: none; }
+  .empty-pill.show { opacity: 1; }
+  .empty-pill.left { left: 10px; }
+  .empty-pill.right { right: 10px; }
+
   /* ---------------------------------------------------------- Aufstellung */
   .lineup { position: absolute; top: 50%; left: 50%; width: 1200px; transform: translate(-50%, -50%) translateY(16px); opacity: 0; transition: opacity .3s ease, transform .3s ease; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
   .lineup.show { opacity: 1; transform: translate(-50%, -50%); }
@@ -152,7 +185,14 @@
       <div class="insert-clip">
         <div class="goalline hidden" id="goalline"></div>
         <div class="cardline hidden" id="cardline"></div>
+        <div class="substat hidden" id="substat"></div>
+        <div class="timeoutstats hidden" id="timeoutstats"></div>
       </div>
+      <div class="tto-pill hidden" id="ttoPill"></div>
+      <div class="susp-stack left" id="suspLeft"></div>
+      <div class="susp-stack right" id="suspRight"></div>
+      <div class="empty-pill hidden left" id="emptyLeft"></div>
+      <div class="empty-pill hidden right" id="emptyRight"></div>
     </div>
     <div class="venue hidden" id="venue"></div>
   </div>
@@ -271,11 +311,101 @@
       slideInsert(el("cardline"), `<span class="gl-who"><span class="num">${show.card.nr ?? "–"}</span>${first} <b>${last}</b></span><span class="gl-div"></span><span class="gl-tag"><span class="swatch ${show.card.color}"></span>${label}</span>`);
     } else slideInsert(el("cardline"), null);
 
+    renderSubstat(state);
+    renderTimeout(state);
+    renderSuspensions(state);
+    renderEmptyGoal(state);
     renderLineup(state);
     renderReferees(state);
     renderLower(state);
     renderStatcard(state);
     renderSlomo(state);
+  }
+
+  // Konter / Paraden / Zeit seit letztem Tor: weißer Streifen im selben Schacht wie Tor/Karte (nur einer gleichzeitig)
+  function renderSubstat(state) {
+    const { show, fastbreaks, saves, lastGoalAtMs, clock } = state;
+    let html = null;
+    if (show.konter) {
+      const h = fastbreaks.H, a = fastbreaks.A;
+      html = `<span class="ss-val">${h.made}/${h.att}</span><span class="ss-label">Konter</span><span class="ss-val">${a.made}/${a.att}</span>`;
+    } else if (show.paraden) {
+      const h = saves.H, a = saves.A;
+      const pctH = h.shots ? Math.round((h.made / h.shots) * 100) : 0;
+      const pctA = a.shots ? Math.round((a.made / a.shots) * 100) : 0;
+      html = `<span class="ss-val">${h.made}/${h.shots} ${pctH}%</span><span class="ss-label">Paraden</span><span class="ss-val">${a.made}/${a.shots} ${pctA}%</span>`;
+    } else if (show.lastgoal) {
+      const since = (ms) => (ms == null ? "–:–" : fmtClock(Math.max(0, clock.ms - ms)));
+      html = `<span class="ss-val">${since(lastGoalAtMs.H)}</span><span class="ss-label">Zeit seit letztem Tor</span><span class="ss-val">${since(lastGoalAtMs.A)}</span>`;
+    }
+    slideInsert(el("substat"), html);
+  }
+
+  // Team-Time-out: Dauer-Pille (läuft in Echtzeit, auch wenn die Spieluhr pausiert) + optionale Statistik-Tabelle,
+  // die beim Einblenden den Platz der Uhr-Anzeige einnimmt und die TTO-Pille nach oberhalb des Spielstands verschiebt.
+  function renderTimeout(state) {
+    const { show, timeoutStatRows } = state;
+    const active = show.timeout;
+    const statsOn = !!(active && show.timeoutStats);
+
+    if (statsOn) {
+      const r = timeoutStatRows;
+      const rows = [
+        [r.shooting.H, "Wurfquote", r.shooting.A],
+        [r.turnovers.H, "Ballverluste", r.turnovers.A],
+        [r.suspensions.H, "Zeitstrafen", r.suspensions.A],
+        [r.duration.H, "Angriffsdauer (Sek.)", r.duration.A],
+      ];
+      slideInsert(el("timeoutstats"), rows.map(([h, label, a]) =>
+        `<div class="ts-row"><span>${h || "–"}</span><span class="ts-label">${label}</span><span>${a || "–"}</span></div>`).join(""));
+      el("half").textContent = "";
+      el("time").textContent = "STATISTIK";
+    } else {
+      slideInsert(el("timeoutstats"), null);
+    }
+
+    const pill = el("ttoPill");
+    if (active) {
+      const secs = Math.max(0, Math.floor((Date.now() - active.startedAt) / 1000));
+      pill.textContent = `TTO ${pad2(Math.floor(secs / 60))}:${pad2(secs % 60)}`;
+      pill.classList.remove("hidden");
+      pill.classList.toggle("team-h", active.team === "H");
+      pill.classList.toggle("team-a", active.team === "A");
+      pill.classList.toggle("stats-mode", statsOn);
+      requestAnimationFrame(() => pill.classList.add("show"));
+    } else {
+      pill.classList.remove("show");
+      pill.classList.add("hidden");
+    }
+  }
+
+  // Zeitstrafen: rote Pillen mit Rückennummer/Name + Restzeit, stapeln sich bei mehreren aktiven Strafen desselben Teams
+  function renderSuspensions(state) {
+    const left = el("suspLeft"), right = el("suspRight");
+    const byTeam = { H: [], A: [] };
+    (state.suspensions || []).forEach((s) => byTeam[s.team].push(s));
+    const pill = (s) => `<div class="susp-pill">${s.nr ?? "–"} ${(s.name || "").toUpperCase()} · ${fmtClock(s.remainingMs)}</div>`;
+    left.innerHTML = byTeam.H.map(pill).join("");
+    right.innerHTML = byTeam.A.map(pill).join("");
+  }
+
+  // Leeres Tor (manuell je Team) + Gespielte Pässe (manueller Zähler, Trigger-Taste in der Steuerung)
+  function renderEmptyGoal(state) {
+    const { show, passes } = state;
+    const cfg = [
+      { id: "emptyLeft", team: "H" },
+      { id: "emptyRight", team: "A" },
+    ];
+    cfg.forEach(({ id, team }) => {
+      const elm = el(id);
+      const on = show.emptygoal && show.emptygoal[team];
+      elm.classList.toggle("hidden", !on);
+      elm.classList.toggle("show", !!on);
+      if (on) {
+        const p = passes[team] || 0;
+        elm.textContent = p > 0 ? `LEERES TOR · ${p} PÄSSE` : "LEERES TOR";
+      }
+    });
   }
 
   function renderStatcard(state) {
@@ -389,8 +519,13 @@
     el("luCoach").innerHTML = coach ? coach.name.replace(/(\S+)$/, "<b>$1</b>") : "";
   }
 
+  let lastState = null;
   const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-  ws.onmessage = (ev) => render(JSON.parse(ev.data).state);
+  ws.onmessage = (ev) => { lastState = JSON.parse(ev.data).state; render(lastState); };
+
+  // Die Team-Time-out-Dauer läuft in Echtzeit weiter, auch wenn die Spieluhr pausiert ist
+  // (während eines Timeouts kommt daher kein "tick" vom Server) – deshalb hier eigenständig nachführen.
+  setInterval(() => { if (lastState && lastState.show.timeout) renderTimeout(lastState); }, 500);
 </script>
 </body>
 </html>

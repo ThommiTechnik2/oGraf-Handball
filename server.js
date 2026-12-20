@@ -61,10 +61,19 @@ const state = {
   select: { team: "H", index: 0 }, // gewählter Spieler (Dial)
   timeouts: { H: 3, A: 3 }, // verbleibende Team-Time-outs
   suspensions: [], // aktive 2-Minuten-Zeitstrafen: { id, team, nr, name, startMs, endMs }
+  lastGoalAtMs: { H: null, A: null }, // Spieluhr-Zeitpunkt (clockMs) des letzten eigenen Tores je Team
+  fastbreaks: { H: { made: 0, att: 0 }, A: { made: 0, att: 0 } }, // Konter: verwandelt/Versuche
+  saves: { H: { made: 0, shots: 0 }, A: { made: 0, shots: 0 } }, // Paraden: gehalten/Würfe aufs Tor (je Torhüter-Team)
+  passes: { H: 0, A: 0 }, // Gespielte Pässe bei Unterzahl/leerem Tor
+  timeoutStatRows: { // kurze Spielstatistik während eines Timeouts, von Hand in der Steuerung gepflegt
+    shooting: { H: "", A: "" }, turnovers: { H: "", A: "" }, suspensions: { H: "", A: "" }, duration: { H: "", A: "" },
+  },
   show: {
     scorebug: false, scorebugIntro: false, lineupH: false, lineupA: false, referees: false,
     lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null, slomo: null,
     sub: null, fulltime: null, results: null, social: null, statkarte: null,
+    konter: false, lastgoal: false, paraden: false, timeoutStats: false,
+    emptygoal: { H: false, A: false },
   },
   events: [], // Karten/Zeitstrafen/Wechsel (für Companion-Anzeige und Verlauf)
 };
@@ -116,6 +125,11 @@ function publicState() {
     select: { team: state.select.team, index: state.select.index, label: fmt(sel), player: sel },
     timeouts: state.timeouts,
     suspensions: suspensionsSnapshot(),
+    lastGoalAtMs: state.lastGoalAtMs,
+    fastbreaks: state.fastbreaks,
+    saves: state.saves,
+    passes: state.passes,
+    timeoutStatRows: state.timeoutStatRows,
     show: state.show,
     pendingOut: typeof pendingOut !== "undefined" && pendingOut ? fmt(pendingOut.p) : null,
     events: state.events.slice(-20),
@@ -198,6 +212,7 @@ app.get("/api/goal/:team{/:mode}", (req, res) => {
   const p = state.select.team === t ? selected() : null;
   const sevenm = req.params.mode === "7m";
   state.score[t] += 1;
+  state.lastGoalAtMs[t] = clockMs();
   state.events.push({ type: "goal", team: t, nr: p ? p.nr : null, name: p ? p.last : "", minute: clockLabel(), sevenm });
   if (sevenm) { state.show.sevenm = { team: t, nr: p ? p.nr : null, name: p ? p.last : "", result: "tor" }; }
   if (p) {
@@ -254,7 +269,14 @@ app.get("/api/clock/half/:n", (req, res) => {
   const n = Number(req.params.n) === 2 ? 2 : 1;
   const startMin = n === 2 ? Number(data.match.halbzeit_min || 30) : 0;
   state.clock = { running: false, baseMs: startMin * 60 * 1000, startedAt: null, half: n };
-  if (n === 1) { state.timeouts = { H: Number(data.match.timeouts_je_team || 3), A: Number(data.match.timeouts_je_team || 3) }; state.suspensions = []; }
+  if (n === 1) {
+    state.timeouts = { H: Number(data.match.timeouts_je_team || 3), A: Number(data.match.timeouts_je_team || 3) };
+    state.suspensions = [];
+    state.lastGoalAtMs = { H: null, A: null };
+    state.fastbreaks = { H: { made: 0, att: 0 }, A: { made: 0, att: 0 } };
+    state.saves = { H: { made: 0, shots: 0 }, A: { made: 0, shots: 0 } };
+    state.passes = { H: 0, A: 0 };
+  }
   ok(res);
 });
 
@@ -277,7 +299,10 @@ app.get("/api/select/nr/:team/:nr", (req, res) => {
 });
 
 // Grafiken ein/aus
-const TOGGLES = { scorebug: "scorebug", "lineup-h": "lineupH", "lineup-a": "lineupA", referees: "referees" };
+const TOGGLES = {
+  scorebug: "scorebug", "lineup-h": "lineupH", "lineup-a": "lineupA", referees: "referees",
+  konter: "konter", "last-goal": "lastgoal", paraden: "paraden", "timeout-stats": "timeoutStats",
+};
 app.get("/api/show/:name{/:mode}", (req, res) => {
   const key = TOGGLES[req.params.name];
   if (!key) return bad(res, "unbekannte Grafik");
@@ -300,11 +325,19 @@ app.get("/api/timeout/:team{/:mode}", (req, res) => {
   const t = teamOf(req.params.team);
   const mode = req.params.mode || "toggle";
   const active = state.show.timeout && state.show.timeout.team === t;
-  if (mode === "off" || (mode === "toggle" && active)) { state.show.timeout = null; return ok(res); }
+  if (mode === "off" || (mode === "toggle" && active)) { state.show.timeout = null; state.show.timeoutStats = false; return ok(res); }
   if (state.timeouts[t] <= 0) return bad(res, `${t === "H" ? data.match.team_home || "Heim" : data.match.team_away || "Gast"}: keine Time-outs mehr`);
   if (!active) state.timeouts[t] -= 1;
-  state.show.timeout = { team: t };
+  state.show.timeout = { team: t, startedAt: nowMs() };
   ok(res, { timeouts: state.timeouts });
+});
+const TIMEOUTSTAT_KEYS = ["shooting", "turnovers", "suspensions", "duration"];
+app.get("/api/timeoutstats/:key/:team/:value", (req, res) => {
+  const { key, value } = req.params;
+  if (!TIMEOUTSTAT_KEYS.includes(key)) return bad(res, "unbekannte Statistik-Zeile");
+  const t = teamOf(req.params.team);
+  state.timeoutStatRows[key][t] = value;
+  ok(res, { timeoutStatRows: state.timeoutStatRows });
 });
 app.get("/api/timeout/reset", (req, res) => {
   const n = Number(data.match.timeouts_je_team || 3);
@@ -393,6 +426,54 @@ app.get("/api/suspension/end/:id", (req, res) => {
   ok(res);
 });
 
+// Konter-Statistik: verwandelt (made) zählt auch als Versuch, miss nur als Versuch
+app.get("/api/konter/:team/:action", (req, res) => {
+  const t = teamOf(req.params.team);
+  const action = req.params.action;
+  if (action !== "made" && action !== "miss") return bad(res, "Aktion muss made oder miss sein");
+  state.fastbreaks[t].att += 1;
+  if (action === "made") state.fastbreaks[t].made += 1;
+  ok(res, { fastbreaks: state.fastbreaks });
+});
+app.get("/api/konter/reset", (req, res) => {
+  state.fastbreaks = { H: { made: 0, att: 0 }, A: { made: 0, att: 0 } };
+  ok(res, { fastbreaks: state.fastbreaks });
+});
+
+// Paraden-Statistik (je Team = Torhüter dieses Teams): gehalten zählt auch als Wurf aufs Tor, miss nur als Wurf
+app.get("/api/saves/:team/:action", (req, res) => {
+  const t = teamOf(req.params.team);
+  const action = req.params.action;
+  if (action !== "made" && action !== "miss") return bad(res, "Aktion muss made oder miss sein");
+  state.saves[t].shots += 1;
+  if (action === "made") state.saves[t].made += 1;
+  ok(res, { saves: state.saves });
+});
+app.get("/api/saves/reset", (req, res) => {
+  state.saves = { H: { made: 0, shots: 0 }, A: { made: 0, shots: 0 } };
+  ok(res, { saves: state.saves });
+});
+
+// Leeres Tor (Team greift ohne Torhüter an) – manuell je Team ein-/ausblenden
+app.get("/api/emptygoal/:team{/:mode}", (req, res) => {
+  const t = teamOf(req.params.team);
+  const mode = req.params.mode || "toggle";
+  state.show.emptygoal[t] = mode === "toggle" ? !state.show.emptygoal[t] : mode === "on";
+  ok(res, { emptygoal: state.show.emptygoal });
+});
+
+// Gespielte Pässe bei Leerem Tor – manueller Zähler je Team, per Trigger-Taste
+app.get("/api/passes/:team/plus", (req, res) => {
+  const t = teamOf(req.params.team);
+  state.passes[t] += 1;
+  ok(res, { passes: state.passes });
+});
+app.get("/api/passes/:team/reset", (req, res) => {
+  const t = teamOf(req.params.team);
+  state.passes[t] = 0;
+  ok(res, { passes: state.passes });
+});
+
 // Wechsel (fliegend, keine Spielunterbrechung nötig – Grafik nur zur Information):
 // sub/out (gewählter Spieler geht raus) -> anderen Spieler wählen -> sub/confirm (kommt rein).
 let pendingOut = null;
@@ -447,7 +528,13 @@ app.get("/api/hide-all", (req, res) => {
   clearTimeout(goalTimer);
   clearTimeout(cardTimer);
   clearTimeout(slomoTimer);
-  Object.assign(state.show, { scorebug: false, scorebugIntro: false, lineupH: false, lineupA: false, referees: false, lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null, slomo: null, sub: null, fulltime: null, results: null, social: null, statkarte: null });
+  Object.assign(state.show, {
+    scorebug: false, scorebugIntro: false, lineupH: false, lineupA: false, referees: false,
+    lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null, slomo: null,
+    sub: null, fulltime: null, results: null, social: null, statkarte: null,
+    konter: false, lastgoal: false, paraden: false, timeoutStats: false,
+    emptygoal: { H: false, A: false },
+  });
   ok(res);
 });
 
