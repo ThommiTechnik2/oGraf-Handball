@@ -1,17 +1,380 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8" />
-  <title>oGraf-Handball – Grafikseite</title>
-  <style>
-    html, body { margin: 0; background: transparent; }
-  </style>
+<meta charset="UTF-8" />
+<title>oGraf-Handball – Grafikseite</title>
+<style>
+  :root {
+    --grad: linear-gradient(90deg, #ff2fb0, #22d3ee);
+    --font: "Arial Narrow", Arial, sans-serif;
+  }
+  html, body { margin: 0; width: 1920px; height: 1080px; background: transparent; overflow: hidden; font-family: var(--font); }
+  * { box-sizing: border-box; }
+  .hidden { display: none !important; }
+
+  /* ---------------------------------------------------------- Scorebug + Spielbeginn */
+  #scorebug { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%) translateY(20px); opacity: 0; transition: opacity .25s ease, transform .25s ease; text-align: center; }
+  #scorebug.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .round-tag { display: inline-block; background: #000; color: #fff; font-weight: 700; font-size: 20px; letter-spacing: .04em; text-transform: uppercase; padding: 6px 22px; border-radius: 6px 6px 0 0; margin-bottom: -2px; }
+  .round-tag.hidden { display: none; }
+
+  .bug { display: flex; align-items: stretch; height: 64px; border-radius: 32px; padding: 3px; background: var(--grad); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .bug > * { background: #fff; }
+  .side { display: flex; align-items: center; gap: 10px; padding: 0 20px; font-weight: 800; font-size: 26px; letter-spacing: .03em; color: #111; }
+  .side.home { border-radius: 29px 0 0 29px; }
+  .side.away { border-radius: 0 29px 29px 0; }
+  .flag { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #fff; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); overflow: hidden; }
+  .flag img, .circ img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .score { width: 58px; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 900; color: #111; }
+  .clockbox { padding: 0 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-left: 2px solid #eee; border-right: 2px solid #eee; min-width: 150px; }
+  .half { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #888; text-transform: uppercase; }
+  .time { font-size: 26px; font-weight: 900; color: #111; font-variant-numeric: tabular-nums; }
+
+  .venue { display: block; margin-top: 8px; background: #000; color: #fff; font-weight: 700; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; padding: 6px 26px; border-radius: 8px; }
+  .venue.hidden { display: none; }
+
+  .goalline { display: inline-flex; align-items: stretch; margin-top: 8px; background: #000; border-radius: 8px; overflow: hidden; }
+  .goalline.hidden { display: none; }
+  .goalline .gl-who { display: flex; align-items: center; gap: 8px; padding: 7px 20px; font-size: 18px; font-weight: 600; color: #fff; white-space: nowrap; }
+  .goalline .gl-who .num { font-weight: 800; }
+  .goalline .gl-who b { font-weight: 800; }
+  .goalline .gl-div { width: 1px; background: rgba(255,255,255,.25); }
+  .goalline .gl-tag { display: flex; align-items: center; padding: 7px 20px; font-size: 18px; font-weight: 800; color: #fff; text-transform: uppercase; white-space: nowrap; }
+
+  .cardline { display: inline-flex; align-items: stretch; margin-top: 8px; background: #000; border-radius: 8px; overflow: hidden; }
+  .cardline.hidden { display: none; }
+  .cardline .gl-who { display: flex; align-items: center; gap: 8px; padding: 7px 20px; font-size: 18px; font-weight: 600; color: #fff; white-space: nowrap; }
+  .cardline .gl-who .num { font-weight: 800; }
+  .cardline .gl-who b { font-weight: 800; }
+  .cardline .gl-div { width: 1px; background: rgba(255,255,255,.25); }
+  .cardline .gl-tag { display: flex; align-items: center; gap: 10px; padding: 7px 20px; font-size: 18px; font-weight: 800; color: #fff; text-transform: uppercase; white-space: nowrap; }
+  .cardline .swatch { width: 16px; height: 22px; border-radius: 2px; }
+  .cardline .swatch.yellow { background: #f2c200; }
+  .cardline .swatch.red { background: #e5202c; }
+
+  /* ---------------------------------------------------------- Aufstellung */
+  .lineup { position: absolute; top: 50%; left: 50%; width: 1200px; transform: translate(-50%, -50%) translateY(16px); opacity: 0; transition: opacity .3s ease, transform .3s ease; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+  .lineup.show { opacity: 1; transform: translate(-50%, -50%); }
+
+  .lu-header { background: #fff; display: flex; align-items: center; gap: 22px; padding: 22px 36px; }
+  .lu-header .flag { width: 56px; height: 56px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: #fff; border: 3px solid #fff; box-shadow: 0 0 0 2px #ddd; }
+  .lu-header .name { font-size: 40px; font-weight: 900; letter-spacing: .02em; color: #111; text-transform: uppercase; }
+
+  .lu-pill-row { background: #fff; display: flex; justify-content: flex-start; padding-left: 36px; height: 0; position: relative; }
+  .lu-pill { position: relative; top: 14px; display: inline-block; background: var(--grad); color: #fff; font-weight: 800; font-size: 16px; letter-spacing: .08em; padding: 7px 26px; border-radius: 16px; text-transform: uppercase; }
+
+  .lu-body { background: #15161c; background-image:
+      repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 2px, transparent 2px 36px); display: flex; padding: 34px 36px 24px; gap: 30px; }
+  .lu-col { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .lu-row { display: flex; align-items: baseline; gap: 14px; padding: 9px 14px; border-radius: 6px; }
+  .lu-row:nth-child(odd) { background: rgba(255,255,255,.06); }
+  .lu-row .nr { font-size: 26px; font-weight: 900; color: #fff; min-width: 34px; }
+  .lu-row .first { font-size: 22px; font-weight: 400; color: #e6e6e6; }
+  .lu-row .last { font-size: 22px; font-weight: 800; color: #fff; }
+
+  .lu-coach { background: #15161c; display: flex; justify-content: center; align-items: center; gap: 14px; padding: 6px 0 24px; }
+  .lu-coach .pill { background: var(--grad); color: #fff; font-weight: 800; font-size: 14px; letter-spacing: .08em; padding: 6px 18px; border-radius: 14px; text-transform: uppercase; }
+  .lu-coach .name { color: #fff; font-size: 20px; }
+  .lu-coach .name b { font-weight: 800; }
+
+  /* ---------------------------------------------------------- Bauchbinden (Referees + allgemein) */
+  .bb { position: absolute; left: 64px; bottom: 90px; display: flex; align-items: center; opacity: 0; transform: translateY(14px); transition: opacity .25s ease, transform .25s ease; }
+  .bb.show { opacity: 1; transform: translateY(0); }
+
+  .bb-flag { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 30px; padding: 5px 20px 5px 5px; font-weight: 800; font-size: 20px; color: #111; position: relative; z-index: 2; margin-right: -16px; border: 3px solid transparent; background-image: linear-gradient(#fff,#fff), var(--grad); background-origin: border-box; background-clip: padding-box, border-box; }
+  .bb-flag .circ { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: #fff; }
+
+  .bb-main { background: #000; color: #fff; padding: 14px 30px 14px 36px; border-radius: 10px; font-size: 24px; white-space: nowrap; }
+  .bb-main b { font-weight: 800; }
+  .bb-main .sep { color: #888; margin: 0 10px; font-weight: 400; }
+  .bb-main.noflag { border-radius: 10px; padding-left: 26px; }
+
+  .bb-tabs { position: absolute; left: 20px; top: 100%; display: flex; gap: 6px; }
+  .bb-sub { background: #fff; color: #111; font-weight: 800; font-size: 12px; letter-spacing: .1em; padding: 5px 16px; border-radius: 0 0 8px 8px; text-transform: uppercase; }
+  .bb-stat { position: absolute; left: 20px; top: calc(100% + 24px); background: #000; color: #fff; font-size: 15px; font-weight: 700; padding: 6px 18px; border-radius: 8px; white-space: nowrap; }
+
+  /* ---------------------------------------------------------- Slomo-Trenner */
+  .slomo-wrap { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .slomo-bar { position: absolute; inset: 0; background: var(--grad); transform: translateX(-100%); }
+  .slomo-text { position: absolute; top: 50%; left: 50%; font-size: 130px; font-weight: 900; letter-spacing: .05em; color: #fff; text-transform: uppercase; opacity: 0; transform: translate(-50%, -50%) scale(.8); text-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  .slomo-wrap.run .slomo-bar { animation: slomoSweep 1.3s cubic-bezier(.65,0,.35,1); }
+  .slomo-wrap.run .slomo-text { animation: slomoTextFade 1.3s ease; }
+  @keyframes slomoSweep { 0% { transform: translateX(-100%); } 30% { transform: translateX(0); } 70% { transform: translateX(0); } 100% { transform: translateX(100%); } }
+  @keyframes slomoTextFade { 0%, 25% { opacity: 0; transform: translate(-50%, -50%) scale(.8); } 35%, 65% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+
+  /* ---------------------------------------------------------- Spielerstatistik-Karte */
+  .statcard { position: absolute; left: 48px; top: 220px; width: 460px; border-radius: 12px; overflow: hidden; opacity: 0; transform: translateX(-24px); transition: opacity .25s ease, transform .25s ease; box-shadow: 0 10px 34px rgba(0,0,0,.4); }
+  .statcard.show { opacity: 1; transform: translateX(0); }
+
+  .sc-header { background: #fff; display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
+  .sc-header .flag { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; }
+  .sc-header .sc-nr { font-size: 20px; font-weight: 900; color: #111; }
+  .sc-header .sc-name { font-size: 20px; font-weight: 700; color: #111; }
+
+  .sc-title { background: var(--grad); color: #fff; font-weight: 800; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; padding: 7px 18px; }
+
+  .sc-body { background: #15161c; padding: 16px 18px 18px; }
+  .sc-row { color: #e6e6e6; font-size: 17px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .sc-row:last-of-type { border-bottom: none; }
+  .sc-row b { color: #fff; font-weight: 800; }
+
+  .sc-form { display: flex; gap: 6px; margin: 10px 0 4px; }
+  .sc-form .pip { width: 16px; height: 16px; border-radius: 50%; }
+  .sc-form .pip.ok { background: #22d3ee; }
+  .sc-form .pip.miss { background: #ff2fb0; opacity: .55; }
+
+  .sc-total { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,.06); border-radius: 8px; padding: 9px 16px; }
+  .sc-total .num { font-size: 22px; font-weight: 900; color: #fff; }
+  .sc-total .pct { font-size: 16px; font-weight: 800; color: #fff; background: var(--grad); padding: 4px 14px; border-radius: 12px; }
+</style>
 </head>
 <body>
-  <!-- Transparente Grafikseite für OBS-Browserquelle. Inhalt folgt. -->
-  <script>
-    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-    ws.onmessage = (ev) => console.log('state', JSON.parse(ev.data));
-  </script>
+
+  <div id="scorebug">
+    <div class="round-tag hidden" id="roundTag"></div>
+    <div class="bug">
+      <div class="side home">
+        <span class="flag" id="flagH"></span>
+        <span id="codeH"></span>
+      </div>
+      <div class="score" id="scoreH">0</div>
+      <div class="clockbox">
+        <div class="half" id="half">1. HALBZEIT</div>
+        <div class="time" id="time">00:00</div>
+      </div>
+      <div class="score" id="scoreA">0</div>
+      <div class="side away">
+        <span id="codeA"></span>
+        <span class="flag" id="flagA"></span>
+      </div>
+    </div>
+    <div class="venue hidden" id="venue"></div>
+    <div class="goalline hidden" id="goalline"></div>
+    <div class="cardline hidden" id="cardline"></div>
+  </div>
+
+  <div id="lineup" class="lineup">
+    <div class="lu-header">
+      <span class="flag" id="luFlag"></span>
+      <span class="name" id="luTeam"></span>
+    </div>
+    <div class="lu-pill-row"><span class="lu-pill">Aufstellung</span></div>
+    <div class="lu-body">
+      <div class="lu-col" id="luCol1"></div>
+      <div class="lu-col" id="luCol2"></div>
+    </div>
+    <div class="lu-coach"><span class="pill">Trainer</span><span class="name" id="luCoach"></span></div>
+  </div>
+
+  <div id="bbReferees" class="bb">
+    <div class="bb-flag"><span class="circ" id="bbRefFlag"></span><span id="bbRefCode"></span></div>
+    <div class="bb-main" id="bbRefNames"></div>
+    <div class="bb-tabs"><span class="bb-sub">Schiedsrichter</span></div>
+  </div>
+
+  <div id="bbLower" class="bb">
+    <div class="bb-flag hidden" id="bbLowerFlagWrap"><span class="circ" id="bbLowerFlag"></span><span id="bbLowerCode"></span></div>
+    <div class="bb-main" id="bbLowerNames"></div>
+    <div class="bb-tabs" id="bbLowerTabs"></div>
+    <div class="bb-stat hidden" id="bbLowerStat"></div>
+  </div>
+
+  <div id="statcard" class="statcard">
+    <div class="sc-header">
+      <span class="flag" id="scFlag"></span>
+      <span class="sc-nr" id="scNr"></span>
+      <span class="sc-name" id="scName"></span>
+    </div>
+    <div class="sc-title" id="scTitle"></div>
+    <div class="sc-body">
+      <div class="sc-row" id="scLine1"></div>
+      <div class="sc-row" id="scLine2"></div>
+      <div class="sc-form" id="scForm"></div>
+      <div class="sc-total"><span class="num" id="scTotal"></span><span class="pct" id="scPct"></span></div>
+    </div>
+  </div>
+
+  <div id="slomo" class="slomo-wrap">
+    <div class="slomo-bar"></div>
+    <div class="slomo-text">Zeitlupe</div>
+  </div>
+
+<script>
+  const el = (id) => document.getElementById(id);
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const fmtClock = (ms) => { const s = Math.floor(ms / 1000); return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; };
+
+  // Vereinslogo (Design.logo_home/logo_away), sonst farbiger Kreis mit Kürzel (Trikotfarbe aus Design.home_color/away_color)
+  const logoUrl = (v) => (v ? (/^https?:\/\//i.test(v) ? v : `/media/${v}`) : "");
+  function setCrest(elm, code, color, logo) {
+    const url = logoUrl(logo);
+    if (url) { elm.style.background = "transparent"; elm.innerHTML = `<img src="${url}" alt="">`; }
+    else { elm.style.background = color || "#555"; elm.innerHTML = ""; elm.textContent = code || ""; }
+  }
+
+  function render(state) {
+    const { data, score, clock, show } = state;
+    const m = data.match || {};
+    const d = data.design || {};
+
+    el("codeH").textContent = m.kurz_home || "HEIM";
+    el("codeA").textContent = m.kurz_away || "GAST";
+    setCrest(el("flagH"), m.kurz_home || "H", d.home_color, d.logo_home);
+    setCrest(el("flagA"), m.kurz_away || "A", d.away_color, d.logo_away);
+
+    el("scoreH").textContent = score.H;
+    el("scoreA").textContent = score.A;
+    el("half").textContent = clock.half === 2 ? "2. Halbzeit" : "1. Halbzeit";
+    el("time").textContent = fmtClock(clock.ms);
+
+    el("scorebug").classList.toggle("show", !!show.scorebug);
+
+    const rt = el("roundTag");
+    if (show.scorebugIntro && m.runde) { rt.textContent = m.runde; rt.classList.remove("hidden"); }
+    else rt.classList.add("hidden");
+
+    const vn = el("venue");
+    if (show.scorebugIntro && m.spielort) { vn.textContent = m.spielort; vn.classList.remove("hidden"); }
+    else vn.classList.add("hidden");
+
+    const gl = el("goalline");
+    if (show.goal) {
+      const first = show.goal.first || "";
+      const last = (show.goal.name || "").toUpperCase();
+      gl.innerHTML = `<span class="gl-who"><span class="num">${show.goal.nr ?? "–"}</span>${first} <b>${last}</b></span><span class="gl-div"></span><span class="gl-tag">${show.goal.count}. Tor</span>`;
+      gl.classList.remove("hidden");
+    } else gl.classList.add("hidden");
+
+    const cl = el("cardline");
+    if (show.card) {
+      const first = show.card.first || "";
+      const last = (show.card.name || "").toUpperCase();
+      const label = show.card.color === "red" ? "Rote Karte" : "Gelbe Karte";
+      cl.innerHTML = `<span class="gl-who"><span class="num">${show.card.nr ?? "–"}</span>${first} <b>${last}</b></span><span class="gl-div"></span><span class="gl-tag"><span class="swatch ${show.card.color}"></span>${label}</span>`;
+      cl.classList.remove("hidden");
+    } else cl.classList.add("hidden");
+
+    renderLineup(state);
+    renderReferees(state);
+    renderLower(state);
+    renderStatcard(state);
+    renderSlomo(state);
+  }
+
+  function renderStatcard(state) {
+    const { data, show } = state;
+    const item = show.statkarte;
+    el("statcard").classList.toggle("show", !!item);
+    if (!item) return;
+
+    const m = data.match || {};
+    const d = data.design || {};
+    const code = item.team === "H" ? (m.kurz_home || "H") : (m.kurz_away || "A");
+    setCrest(el("scFlag"), code, item.team === "H" ? d.home_color : d.away_color, item.team === "H" ? d.logo_home : d.logo_away);
+
+    const p = data.players.find((x) => x.team === item.team && x.nr === item.nr);
+    el("scNr").textContent = item.nr ?? "–";
+    el("scName").textContent = p ? `${p.first} ${p.last}` : "";
+    el("scTitle").textContent = item.title;
+
+    const line = (text) => { const i = text.indexOf(":"); return i < 0 ? text : `${text.slice(0, i + 1)} <b>${text.slice(i + 1).trim()}</b>`; };
+    el("scLine1").innerHTML = item.line1 ? line(item.line1) : "";
+    el("scLine1").classList.toggle("hidden", !item.line1);
+    el("scLine2").innerHTML = item.line2 ? line(item.line2) : "";
+    el("scLine2").classList.toggle("hidden", !item.line2);
+
+    const okChars = "✓W1J"; const missChars = "✗X0LN";
+    el("scForm").innerHTML = [...item.form].filter((c) => okChars.includes(c) || missChars.includes(c))
+      .map((c) => `<span class="pip ${okChars.includes(c) ? "ok" : "miss"}"></span>`).join("");
+
+    el("scTotal").textContent = item.total;
+    el("scPct").textContent = item.pct;
+    el("scPct").classList.toggle("hidden", !item.pct);
+  }
+
+  let lastSlomoId = null;
+  function renderSlomo(state) {
+    const s = state.show.slomo;
+    if (s && s.id !== lastSlomoId) {
+      lastSlomoId = s.id;
+      const w = el("slomo");
+      w.classList.remove("run");
+      void w.offsetWidth; // Reflow erzwingen, damit die CSS-Animation erneut startet
+      w.classList.add("run");
+    }
+  }
+
+  function renderReferees(state) {
+    const { data, show } = state;
+    const m = data.match || {};
+    el("bbReferees").classList.toggle("show", !!show.referees);
+    if (!show.referees) return;
+    const names = [m.schiedsrichter1, m.schiedsrichter2].filter(Boolean);
+    const boldLast = (full) => { const parts = String(full).trim().split(/\s+/); const last = parts.pop(); return `${parts.join(" ")} <b>${last}</b>`; };
+    el("bbRefNames").innerHTML = names.map(boldLast).join('<span class="sep">/</span>') || (m.schiedsrichter ? boldLast(m.schiedsrichter) : "");
+    const land = m.schiedsrichter_land || "";
+    el("bbRefCode").textContent = land;
+    el("bbRefFlag").textContent = land;
+    el("bbRefFlag").style.background = land ? "#555" : "transparent";
+    el("bbRefFlag").parentElement.classList.toggle("hidden", !land);
+  }
+
+  function renderLower(state) {
+    const { data, show } = state;
+    const item = show.lowerthird;
+    el("bbLower").classList.toggle("show", !!item);
+    if (!item) return;
+
+    const d = data.design || {};
+    const boldLast = (full) => { const parts = String(full).trim().split(/\s+/); const last = parts.pop(); return `${parts.join(" ")} <b>${last}</b>`; };
+    el("bbLowerNames").innerHTML = item.cols.map((c) => boldLast(c.name)).join('<span class="sep">/</span>');
+
+    const subs = [...new Set(item.cols.map((c) => c.sub).filter(Boolean))];
+    el("bbLowerTabs").innerHTML = subs.map((s) => `<span class="bb-sub">${s}</span>`).join("");
+
+    const wrap = el("bbLowerFlagWrap");
+    if (item.team) {
+      const m = data.match || {};
+      wrap.classList.remove("hidden");
+      const code = item.team === "H" ? (m.kurz_home || "H") : (m.kurz_away || "A");
+      el("bbLowerCode").textContent = code;
+      setCrest(el("bbLowerFlag"), code, item.team === "H" ? d.home_color : d.away_color, item.team === "H" ? d.logo_home : d.logo_away);
+      el("bbLowerNames").classList.remove("noflag");
+    } else {
+      wrap.classList.add("hidden");
+      el("bbLowerNames").classList.add("noflag");
+    }
+
+    const stat = el("bbLowerStat");
+    if (item.stat) { stat.textContent = item.stat; stat.classList.remove("hidden"); }
+    else stat.classList.add("hidden");
+  }
+
+  function renderLineup(state) {
+    const { data, show } = state;
+    const team = show.lineupH ? "H" : show.lineupA ? "A" : null;
+    el("lineup").classList.toggle("show", !!team);
+    if (!team) return;
+
+    const m = data.match || {};
+    const d = data.design || {};
+    setCrest(el("luFlag"), team === "H" ? (m.kurz_home || "H") : (m.kurz_away || "A"), team === "H" ? d.home_color : d.away_color, team === "H" ? d.logo_home : d.logo_away);
+    el("luTeam").textContent = team === "H" ? (m.team_home || "Heim") : (m.team_away || "Gast");
+
+    const players = data.players.filter((p) => p.team === team).slice().sort((a, b) => (a.nr ?? 999) - (b.nr ?? 999));
+    const half = Math.ceil(players.length / 2);
+    const row = (p) => `<div class="lu-row"><span class="nr">${p.nr ?? "–"}</span><span class="first">${p.first}</span> <span class="last">${p.last}</span></div>`;
+    el("luCol1").innerHTML = players.slice(0, half).map(row).join("");
+    el("luCol2").innerHTML = players.slice(half).map(row).join("");
+
+    const coach = data.staff.find((s) => s.team === team && /trainer|coach/i.test(s.role))
+      || data.staff.find((s) => s.team === team);
+    el("luCoach").innerHTML = coach ? coach.name.replace(/(\S+)$/, "<b>$1</b>") : "";
+  }
+
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onmessage = (ev) => render(JSON.parse(ev.data).state);
+</script>
 </body>
 </html>

@@ -9,7 +9,7 @@ const grist = require("./grist"); // primäre Datenquelle (GRIST_DOC, GRIST_KEY)
 const PORT = process.env.PORT || 3000;
 
 // ------------------------------------------------------------------ Daten (aus Grist)
-let data = { design: {}, match: {}, players: [], staff: [], presets: [], results: [], social: [] };
+let data = { design: {}, match: {}, players: [], staff: [], presets: [], results: [], social: [], statcards: [] };
 
 function buildData(rows, players) {
   const staff = (rows.Staff || []).map((s) => ({
@@ -31,7 +31,11 @@ function buildData(rows, players) {
   const social = (rows.Social || []).filter((x) => String(x.ID || "").trim()).map((x) => ({
     id: String(x.ID).trim(), t1: String(x.Zeile1 || ""), i1: String(x.Icon1 || ""), t2: String(x.Zeile2 || ""), i2: String(x.Icon2 || ""),
   }));
-  return { design: rows.design || {}, match: rows.match || {}, players, staff, presets, results, social };
+  const statcards = (rows.Statistikkarten || []).filter((x) => String(x.ID || "").trim()).map((x) => ({
+    id: String(x.ID).trim(), team: teamOf(x.Team), nr: x.Nummer === "" ? null : Number(x.Nummer), title: String(x.Titel || ""),
+    line1: String(x.Zeile1 || ""), line2: String(x.Zeile2 || ""), form: String(x.Form || ""), total: String(x.Gesamt || ""), pct: String(x.Quote || ""),
+  }));
+  return { design: rows.design || {}, match: rows.match || {}, players, staff, presets, results, social, statcards };
 }
 
 async function loadData() {
@@ -58,13 +62,22 @@ const state = {
   timeouts: { H: 3, A: 3 }, // verbleibende Team-Time-outs
   suspensions: [], // aktive 2-Minuten-Zeitstrafen: { id, team, nr, name, startMs, endMs }
   show: {
-    scorebug: false, lineupH: false, lineupA: false, referees: false,
-    lowerthird: null, player: null, card: null, timeout: null, sevenm: null,
-    sub: null, fulltime: null, results: null, social: null,
+    scorebug: false, scorebugIntro: false, lineupH: false, lineupA: false, referees: false,
+    lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null, slomo: null,
+    sub: null, fulltime: null, results: null, social: null, statkarte: null,
   },
   events: [], // Karten/Zeitstrafen/Wechsel (für Companion-Anzeige und Verlauf)
 };
 let suspensionSeq = 1;
+let scorebugIntroTimer = null;
+let goalTimer = null;
+let cardTimer = null;
+let slomoTimer = null;
+let slomoSeq = 1;
+const SCOREBUG_INTRO_MS = 6000; // Runde + Spielort so lange mit anzeigen, danach nur noch der kompakte Scorebug
+const GOAL_INSERT_MS = 4000; // Torschütze-Zeile so lange unter dem Scorebug einblenden
+const CARD_INSERT_MS = 4500; // Karten-Zeile so lange unter dem Scorebug einblenden (Original: ca. 4 s)
+const SLOMO_MS = 1300; // Dauer des Slomo-Trenners (Animation läuft clientseitig in derselben Zeit ab)
 
 const nowMs = () => Date.now();
 function clockMs() {
@@ -187,8 +200,22 @@ app.get("/api/goal/:team{/:mode}", (req, res) => {
   state.score[t] += 1;
   state.events.push({ type: "goal", team: t, nr: p ? p.nr : null, name: p ? p.last : "", minute: clockLabel(), sevenm });
   if (sevenm) { state.show.sevenm = { team: t, nr: p ? p.nr : null, name: p ? p.last : "", result: "tor" }; }
+  if (p) {
+    const count = state.events.filter((e) => e.type === "goal" && e.team === t && e.nr === p.nr).length;
+    state.show.goal = { team: t, nr: p.nr, first: p.first, name: p.last, count };
+    clearTimeout(goalTimer);
+    goalTimer = setTimeout(() => { state.show.goal = null; broadcast(); }, GOAL_INSERT_MS);
+  }
   ok(res, { score: state.score });
 });
+// Slomo-Trenner: kurzer Übergangs-Stinger vor/nach einer Zeitlupen-Wiederholung (reine Deko, kein eigener Zustand nötig)
+app.get("/api/slomo", (req, res) => {
+  state.show.slomo = { id: slomoSeq++ };
+  clearTimeout(slomoTimer);
+  slomoTimer = setTimeout(() => { state.show.slomo = null; broadcast(); }, SLOMO_MS);
+  ok(res);
+});
+
 // 7-Meter verfehlt/gehalten (ohne Tor)
 app.get("/api/sevenm/miss", (req, res) => {
   const p = selected();
@@ -256,6 +283,15 @@ app.get("/api/show/:name{/:mode}", (req, res) => {
   if (!key) return bad(res, "unbekannte Grafik");
   const mode = req.params.mode || "toggle";
   state.show[key] = mode === "toggle" ? !state.show[key] : mode === "on";
+  if (key === "scorebug") {
+    clearTimeout(scorebugIntroTimer);
+    if (state.show.scorebug) {
+      state.show.scorebugIntro = true;
+      scorebugIntroTimer = setTimeout(() => { state.show.scorebugIntro = false; broadcast(); }, SCOREBUG_INTRO_MS);
+    } else {
+      state.show.scorebugIntro = false;
+    }
+  }
   ok(res);
 });
 
@@ -289,6 +325,14 @@ function ltItem(kind, id) {
     if (!p) return null;
     return { key: kind + p.team + p.nr, team: state.select.team, cols: [{ name: `${p.first} ${p.last}`.trim(), sub: `${p.nr} · ${p.pos}` }] };
   }
+  if (kind === "statistik") {
+    const p = selected();
+    if (!p) return null;
+    const games = Number(p.games) || 0;
+    const goals = Number(p.goals) || 0;
+    const avg = games > 0 ? (goals / games).toFixed(1) : "0.0";
+    return { key: kind + p.team + p.nr, team: state.select.team, cols: [{ name: `${p.first} ${p.last}`.trim(), sub: `${p.nr} · ${p.pos}` }], stat: `${avg} Tore/Spiel` };
+  }
   if (kind === "preset") {
     const pr = data.presets.find((x) => x.id.toLowerCase() === String(id).toLowerCase());
     return pr ? { key: "preset" + pr.id, cols: pr.cols, logo: pr.logo } : null;
@@ -319,12 +363,14 @@ app.get("/api/player{/:mode}", (req, res) => {
 // Karten (Gelb/Rot) – wirken auf den gewählten Spieler (Dial)
 app.get("/api/card/:color{/:mode}", (req, res) => {
   const color = req.params.color === "red" ? "red" : "yellow";
-  if (req.params.mode === "off") { state.show.card = null; return ok(res); }
+  if (req.params.mode === "off") { clearTimeout(cardTimer); state.show.card = null; return ok(res); }
   const p = selected();
   if (!p) return bad(res, "kein Spieler gewählt");
-  const ev = { type: "card", color, team: state.select.team, nr: p.nr, name: p.last, minute: clockLabel() };
+  const ev = { type: "card", color, team: state.select.team, nr: p.nr, first: p.first, name: p.last, minute: clockLabel() };
   state.events.push(ev);
   state.show.card = ev;
+  clearTimeout(cardTimer);
+  cardTimer = setTimeout(() => { state.show.card = null; broadcast(); }, CARD_INSERT_MS);
   ok(res, { event: ev });
 });
 
@@ -393,10 +439,15 @@ function simpleToggle(key, list, label) {
 }
 simpleToggle("results", () => data.results, "Ergebnis-Tabelle");
 simpleToggle("social", () => data.social, "Social-Balken");
+simpleToggle("statkarte", () => data.statcards, "Statistik-Karte");
 
 // Alles ausblenden (Panik-Taste)
 app.get("/api/hide-all", (req, res) => {
-  Object.assign(state.show, { scorebug: false, lineupH: false, lineupA: false, referees: false, lowerthird: null, player: null, card: null, timeout: null, sevenm: null, sub: null, fulltime: null, results: null, social: null });
+  clearTimeout(scorebugIntroTimer);
+  clearTimeout(goalTimer);
+  clearTimeout(cardTimer);
+  clearTimeout(slomoTimer);
+  Object.assign(state.show, { scorebug: false, scorebugIntro: false, lineupH: false, lineupA: false, referees: false, lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null, slomo: null, sub: null, fulltime: null, results: null, social: null, statkarte: null });
   ok(res);
 });
 

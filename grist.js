@@ -125,7 +125,7 @@ async function loadPlayers() {
 }
 
 // ---- Alle übrigen Tabellen (Design, Spiel, Staff, Bauchbinden, Ergebnisse, Social, Automatik, Vereine, Kader) ----
-const TABLES = { design: "Design", match: "Spiel", Staff: "Staff", Bauchbinden: "Bauchbinden", Ergebnisse: "Ergebnisse", Social: "Social", Automatik: "Automatik", Vereine: "Vereine", Kader: "Kader" };
+const TABLES = { design: "Design", match: "Spiel", Staff: "Staff", Bauchbinden: "Bauchbinden", Ergebnisse: "Ergebnisse", Social: "Social", Automatik: "Automatik", Vereine: "Vereine", Kader: "Kader", Statistikkarten: "Statistikkarten" };
 const KEY_VALUE = new Set(["design", "match"]);
 const cell = (v) => (v === null || v === undefined ? "" : v);
 

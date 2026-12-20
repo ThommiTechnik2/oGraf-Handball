@@ -48,7 +48,10 @@
   <section>
     <h2>Grafiken</h2>
     <div class="g" id="show"></div>
-    <div class="g" style="margin-top:10px"><button class="big warn" data-api="hide-all">Alles aus</button></div>
+    <div class="g" style="margin-top:10px">
+      <button data-api="slomo">Slomo-Trenner</button>
+      <button class="big warn" data-api="hide-all">Alles aus</button>
+    </div>
   </section>
 
   <section>
@@ -90,6 +93,7 @@
     <div class="g">
       <button data-api="player/toggle" data-key="player">Vorstellung</button>
       <button data-api="lowerthird/spieler" data-key="lt-spieler">Bauchbinde</button>
+      <button data-api="lowerthird/statistik" data-key="lt-statistik">Statistik</button>
       <button class="y" data-api="card/yellow">Gelb</button>
       <button class="p2" data-api="suspension/start">2-Minuten-Strafe</button>
       <button class="r" data-api="card/red">Rot</button>
@@ -119,6 +123,12 @@
   </section>
 
   <section>
+    <h2>Statistik-Karten</h2>
+    <div class="g" id="stat"></div>
+    <small>Erneut klicken blendet die Karte wieder aus.</small>
+  </section>
+
+  <section>
     <h2>Vorschau</h2>
     <div id="prev"><iframe src="/" id="frame"></iframe></div>
     <div class="g" style="margin-top:8px"><button data-api="reload">Grist neu laden</button></div>
@@ -143,13 +153,14 @@ function build(st) {
   $("lt").innerHTML = lt.join("");
   $("res").innerHTML = d.results.map((r) => btn("results/" + r.id, "Ergebnisse: " + r.id, "res-" + r.id)).join("");
   $("soc").innerHTML = d.social.map((r) => btn("social/" + r.id, "Social: " + r.id, "soc-" + r.id)).join("");
+  $("stat").innerHTML = d.statcards.map((r) => btn("statkarte/" + r.id, r.nr + " " + r.title, "stat-" + r.id)).join("");
   $("tabH").textContent = m.team_home || "Heim"; $("tabA").textContent = m.team_away || "Gast";
 }
 function mmss(ms) { const t = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); }
 
 function render(st) {
   S = st;
-  const sig = JSON.stringify([st.data.presets, st.data.results, st.data.social, st.data.match]);
+  const sig = JSON.stringify([st.data.presets, st.data.results, st.data.social, st.data.statcards, st.data.match]);
   if (sig !== built) { built = sig; build(st); }
   const sh = st.show, active = {
     scorebug: sh.scorebug, lineupH: sh.lineupH, lineupA: sh.lineupA, referees: sh.referees, player: sh.player, card: sh.card, sub: sh.sub, sevenm: sh.sevenm,
@@ -159,6 +170,7 @@ function render(st) {
   if (sh.lowerthird) active["lt-" + sh.lowerthird.key] = true;
   if (sh.results) active["res-" + sh.results.id] = true;
   if (sh.social) active["soc-" + sh.social.id] = true;
+  if (sh.statkarte) active["stat-" + sh.statkarte.id] = true;
   document.querySelectorAll("button[data-key]").forEach((b) => b.classList.toggle("on", !!active[b.dataset.key]));
   $("score").textContent = st.score.H + " : " + st.score.A;
   $("toHn").textContent = "(" + st.timeouts.H + ")"; $("toAn").textContent = "(" + st.timeouts.A + ")";

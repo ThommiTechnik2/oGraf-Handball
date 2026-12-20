@@ -68,6 +68,13 @@ const PLAN = [
     ],
   },
   {
+    id: "Statistikkarten",
+    cols: [
+      ["Kennung", "ID", "Text"], ["Team", "Team", "Text"], ["Nummer", "Nummer", "Numeric"], ["Titel", "Titel", "Text"],
+      ["Zeile1", "Zeile1", "Text"], ["Zeile2", "Zeile2", "Text"], ["Form", "Form", "Text"], ["Gesamt", "Gesamt", "Text"], ["Quote", "Quote", "Text"],
+    ],
+  },
+  {
     id: "Positionen",
     cols: [["Kuerzel", "Kürzel", "Text"], ["Position", "Position", "Text"], ["Erklaerung", "Erklärung", "Text"]],
     seed: [
