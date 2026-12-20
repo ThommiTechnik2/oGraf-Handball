@@ -56,8 +56,15 @@
       <button data-api="show/halftime-stats/toggle" data-key="halftimeStats">Halbzeit-Statistik</button>
       <button data-api="show/top-scorers/toggle" data-key="topscorers">Top-Torschützen</button>
       <button data-api="show/goal-timeline/toggle" data-key="goaltimeline">Tor-Verteilung</button>
+      <button data-api="show/goals-window/toggle" data-key="goalswindow">Tore – letzte Minuten</button>
       <button class="big warn" data-api="hide-all">Alles aus</button>
     </div>
+    <div class="row" style="margin-top:10px">
+      <span class="lbl">Hashtag</span>
+      <input id="hashtagInp" type="text" placeholder="#Handball" style="flex:1;min-width:160px;padding:8px;background:#0c0e14;color:#fff;border:1px solid var(--line);border-radius:6px">
+      <button id="hashtagClear">Löschen</button>
+    </div>
+    <small>Rotiert in der Scorebug-Kopfzeile (je 30s) mit Halbzeit, Spieltag und Spielort – leere Angaben werden übersprungen.</small>
   </section>
 
   <section>
@@ -187,6 +194,8 @@ const call = (p) => fetch("/api/" + p).then((r) => r.json()).then((j) => { if (!
 function flash(t) { const c = $("conn"); c.textContent = t; c.style.color = "#e63946"; setTimeout(() => { c.style.color = ""; c.textContent = "verbunden"; }, 2500); }
 document.addEventListener("click", (e) => { const b = e.target.closest("button[data-api]"); if (b) call(b.dataset.api); });
 $("setBtn").onclick = () => call(`clock/set/${+$("setMin").value || 0}/${+$("setSec").value || 0}`);
+$("hashtagInp").addEventListener("change", (e) => call(`hashtag/${encodeURIComponent(e.target.value)}`));
+$("hashtagClear").onclick = () => { $("hashtagInp").value = ""; call("hashtag"); };
 const btn = (api, label, key) => `<button data-api="${api}" data-key="${key}">${esc(label)}</button>`;
 
 function build(st) {
@@ -274,7 +283,7 @@ function render(st) {
     "ft-half": sh.fulltime && sh.fulltime.kind === "half", "ft-final": sh.fulltime && sh.fulltime.kind === "final",
     "ac-h": sh.attackchart && sh.attackchart.team === "H", "ac-a": sh.attackchart && sh.attackchart.team === "A",
     konter: sh.konter, paraden: sh.paraden, lastgoal: sh.lastgoal, timeoutStats: sh.timeoutStats,
-    halftimeStats: sh.halftimeStats, topscorers: sh.topscorers, goaltimeline: sh.goaltimeline,
+    halftimeStats: sh.halftimeStats, topscorers: sh.topscorers, goaltimeline: sh.goaltimeline, goalswindow: sh.goalswindow,
     "eg-h": sh.emptygoal && sh.emptygoal.H, "eg-a": sh.emptygoal && sh.emptygoal.A,
   };
   if (sh.lowerthird) active["lt-" + sh.lowerthird.key] = true;
@@ -289,6 +298,7 @@ function render(st) {
   $("players").innerHTML = list.map((p, i) => `<button class="${i === st.select.index ? "sel" : ""} ${p.starter ? "" : "bench"}" data-api="select/nr/${st.select.team}/${p.nr}">${esc(p.nr)} ${esc(p.last)}${p.captain ? " (C)" : ""}</button>`).join("");
   $("selName").textContent = st.select.label;
   $("pend").textContent = st.pendingOut ? "raus: " + st.pendingOut : "";
+  if (document.activeElement !== $("hashtagInp")) $("hashtagInp").value = st.hashtag || "";
   $("susp").innerHTML = st.suspensions.map((s) => {
     const out = s.remainingMs <= 0;
     return `<div class="item"><span class="time ${out ? "out" : ""}">${mmss(s.remainingMs)}</span><span>${esc(s.team)} ${esc(s.nr)} ${esc(s.name)}</span><button data-api="suspension/end/${s.id}">${out ? "frei – entfernen" : "vorzeitig beenden"}</button></div>`;

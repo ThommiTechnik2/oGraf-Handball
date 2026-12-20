@@ -65,6 +65,7 @@ const state = {
   fastbreaks: { H: { made: 0, att: 0 }, A: { made: 0, att: 0 } }, // Konter: verwandelt/Versuche
   saves: { H: { made: 0, shots: 0 }, A: { made: 0, shots: 0 } }, // Paraden: gehalten/Würfe aufs Tor (je Torhüter-Team)
   passes: { H: 0, A: 0 }, // Gespielte Pässe bei Unterzahl/leerem Tor
+  hashtag: "", // frei eingegebener Hashtag, rotiert mit Halbzeit/Spieltag/Spielort in der Scorebug-Kopfzeile
   timeoutStatRows: { // kurze Spielstatistik während eines Timeouts, von Hand in der Steuerung gepflegt
     shooting: { H: "", A: "" }, turnovers: { H: "", A: "" }, suspensions: { H: "", A: "" }, duration: { H: "", A: "" },
   },
@@ -78,12 +79,13 @@ const state = {
     sub: null, fulltime: null, results: null, social: null, statkarte: null,
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
     emptygoal: { H: false, A: false },
-    topscorers: false, goaltimeline: false, halftimeStats: false, attackchart: null,
+    topscorers: false, goaltimeline: false, halftimeStats: false, attackchart: null, goalswindow: false,
   },
   events: [], // Karten/Zeitstrafen/Wechsel (für Companion-Anzeige und Verlauf)
 };
 let suspensionSeq = 1;
 let scorebugIntroTimer = null;
+let introPending = false; // true nach "Halbzeit setzen", bis zum nächsten Anpfiff (Start) – dann kurz Runde + Spielort zeigen
 let goalTimer = null;
 let cardTimer = null;
 let slomoTimer = null;
@@ -136,6 +138,7 @@ function publicState() {
     passes: state.passes,
     timeoutStatRows: state.timeoutStatRows,
     attackChart: state.attackChart,
+    hashtag: state.hashtag,
     show: state.show,
     pendingOut: typeof pendingOut !== "undefined" && pendingOut ? fmt(pendingOut.p) : null,
     events: state.events.slice(-20),
@@ -247,7 +250,17 @@ app.get("/api/sevenm/off", (req, res) => { state.show.sevenm = null; ok(res); })
 
 // Uhr (2 x Halbzeit, Länge aus Spiel.halbzeit_min, Standard 30)
 app.get("/api/clock/start", (req, res) => {
-  if (!state.clock.running) { state.clock.running = true; state.clock.startedAt = nowMs(); }
+  if (!state.clock.running) {
+    state.clock.running = true;
+    state.clock.startedAt = nowMs();
+    // Beim Anpfiff einer Halbzeit kurz Runde + Spielort wieder einblenden (wie im Original beim 2. Halbzeit-Anpfiff)
+    if (introPending && state.show.scorebug) {
+      state.show.scorebugIntro = true;
+      clearTimeout(scorebugIntroTimer);
+      scorebugIntroTimer = setTimeout(() => { state.show.scorebugIntro = false; broadcast(); }, SCOREBUG_INTRO_MS);
+    }
+    introPending = false;
+  }
   ok(res);
 });
 app.get("/api/clock/pause", (req, res) => {
@@ -275,6 +288,7 @@ app.get("/api/clock/half/:n", (req, res) => {
   const n = Number(req.params.n) === 2 ? 2 : 1;
   const startMin = n === 2 ? Number(data.match.halbzeit_min || 30) : 0;
   state.clock = { running: false, baseMs: startMin * 60 * 1000, startedAt: null, half: n };
+  introPending = true;
   if (n === 1) {
     state.timeouts = { H: Number(data.match.timeouts_je_team || 3), A: Number(data.match.timeouts_je_team || 3) };
     state.suspensions = [];
@@ -309,6 +323,7 @@ const TOGGLES = {
   scorebug: "scorebug", "lineup-h": "lineupH", "lineup-a": "lineupA", referees: "referees",
   konter: "konter", "last-goal": "lastgoal", paraden: "paraden", "timeout-stats": "timeoutStats",
   "top-scorers": "topscorers", "goal-timeline": "goaltimeline", "halftime-stats": "halftimeStats",
+  "goals-window": "goalswindow",
 };
 app.get("/api/show/:name{/:mode}", (req, res) => {
   const key = TOGGLES[req.params.name];
@@ -564,9 +579,15 @@ app.get("/api/hide-all", (req, res) => {
     sub: null, fulltime: null, results: null, social: null, statkarte: null,
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
     emptygoal: { H: false, A: false },
-    topscorers: false, goaltimeline: false, halftimeStats: false, attackchart: null,
+    topscorers: false, goaltimeline: false, halftimeStats: false, attackchart: null, goalswindow: false,
   });
   ok(res);
+});
+
+// Hashtag für die rotierende Scorebug-Kopfzeile (Halbzeit/Spieltag/Spielort/Hashtag, je 30s) – frei von Hand gesetzt
+app.get("/api/hashtag{/:value}", (req, res) => {
+  state.hashtag = req.params.value || "";
+  ok(res, { hashtag: state.hashtag });
 });
 
 // Grist neu laden
@@ -583,6 +604,20 @@ app.get("/api/reload", async (req, res) => {
       catch (e) { console.error("Grist-Abfrage fehlgeschlagen:", e.message); }
     }, grist.POLL_SEC * 1000);
   }
-  setInterval(() => { if (state.clock.running) broadcast("tick"); }, 1000);
+  setInterval(() => {
+    if (!state.clock.running) return;
+    // Spielende: die Handball-Uhr kennt keine Nachspielzeit, daher beendet der Schlusspfiff exakt bei 2 x Halbzeit-Minuten
+    const fullMs = Number(data.match.halbzeit_min || 30) * 2 * 60 * 1000;
+    if (state.clock.half === 2 && clockMs() >= fullMs && !(state.show.fulltime && state.show.fulltime.kind === "final")) {
+      state.clock.baseMs = fullMs;
+      state.clock.running = false;
+      state.clock.startedAt = null;
+      state.show.fulltime = { kind: "final", startedAt: nowMs() };
+      state.show.scorebugIntro = true;
+      clearTimeout(scorebugIntroTimer);
+      scorebugIntroTimer = setTimeout(() => { state.show.scorebugIntro = false; broadcast(); }, SCOREBUG_INTRO_MS);
+    }
+    broadcast("tick");
+  }, 1000);
   server.listen(PORT, () => console.log(`Grafiken: http://localhost:${PORT}/  (OBS-Browserquelle 1920x1080)  Steuerung: http://localhost:${PORT}/control.html`));
 })();

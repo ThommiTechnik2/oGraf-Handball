@@ -397,17 +397,17 @@
     el("scoreH").textContent = score.H;
     el("scoreA").textContent = score.A;
     const halftimeBreak = show.fulltime && show.fulltime.kind === "half";
+    const matchFinished = show.fulltime && show.fulltime.kind === "final";
     if (halftimeBreak) { el("half").textContent = ""; el("time").textContent = "HALBZEIT"; }
+    else if (matchFinished) { el("half").textContent = ""; el("time").textContent = "SPIELENDE"; }
     else { el("half").textContent = clock.half === 2 ? "2. Halbzeit" : "1. Halbzeit"; el("time").textContent = fmtClock(clock.ms); }
 
     el("scorebug").classList.toggle("show", !!show.scorebug);
 
-    const rt = el("roundTag");
-    if ((show.scorebugIntro || halftimeBreak) && m.runde) { rt.textContent = m.runde; rt.classList.remove("hidden"); }
-    else rt.classList.add("hidden");
+    renderRotatingHeader(state);
 
     const vn = el("venue");
-    if ((show.scorebugIntro || halftimeBreak) && m.spielort) { vn.textContent = m.spielort; vn.classList.remove("hidden"); }
+    if ((show.scorebugIntro || halftimeBreak || matchFinished) && m.spielort) { vn.textContent = m.spielort; vn.classList.remove("hidden"); }
     else vn.classList.add("hidden");
 
     const bp = el("breakPill");
@@ -447,8 +447,22 @@
   }
 
   // Konter / Paraden / Zeit seit letztem Tor: weißer Streifen im selben Schacht wie Tor/Karte (nur einer gleichzeitig)
+  // Rotierende Kopfzeile im Spielstand: Halbzeit, Spieltag, Spielort, Hashtag – je 30s, überspringt leere Angaben.
+  // Index aus der Wanduhr berechnet, damit alle Browserquellen unabhängig voneinander synchron rotieren.
+  function renderRotatingHeader(state) {
+    const { show, clock, data, hashtag } = state;
+    const m = data.match || {};
+    const rt = el("roundTag");
+    if (!show.scorebug) { rt.classList.add("hidden"); return; }
+    const items = [clock.half === 2 ? "2. Halbzeit" : "1. Halbzeit", m.runde, m.spielort, hashtag].filter((x) => x && String(x).trim());
+    if (!items.length) { rt.classList.add("hidden"); return; }
+    const idx = Math.floor(Date.now() / 30000) % items.length;
+    rt.textContent = items[idx];
+    rt.classList.remove("hidden");
+  }
+
   function renderSubstat(state) {
-    const { show, fastbreaks, saves, lastGoalAtMs, clock } = state;
+    const { show, fastbreaks, saves, lastGoalAtMs, clock, events, data } = state;
     let html = null;
     if (show.konter) {
       const h = fastbreaks.H, a = fastbreaks.A;
@@ -461,6 +475,11 @@
     } else if (show.lastgoal) {
       const since = (ms) => (ms == null ? "–:–" : fmtClock(Math.max(0, clock.ms - ms)));
       html = `<span class="ss-val">${since(lastGoalAtMs.H)}</span><span class="ss-label">Zeit seit letztem Tor</span><span class="ss-val">${since(lastGoalAtMs.A)}</span>`;
+    } else if (show.goalswindow) {
+      const winMin = Number((data.match || {}).fenster_min || 10);
+      const cutoff = clock.ms - winMin * 60000;
+      const count = (team) => events.filter((e) => e.type === "goal" && e.team === team && (parseInt(e.minute, 10) - 1) * 60000 >= cutoff).length;
+      html = `<span class="ss-val">${count("H")}</span><span class="ss-label">Tore – letzte ${winMin} Minuten</span><span class="ss-val">${count("A")}</span>`;
     }
     slideInsert(el("substat"), html);
   }
@@ -770,6 +789,7 @@
   // Die Team-Time-out-Dauer läuft in Echtzeit weiter, auch wenn die Spieluhr pausiert ist
   // (während eines Timeouts kommt daher kein "tick" vom Server) – deshalb hier eigenständig nachführen.
   setInterval(() => { if (lastState && lastState.show.timeout) renderTimeout(lastState); }, 500);
+  setInterval(() => { if (lastState) renderRotatingHeader(lastState); }, 1000);
 </script>
 </body>
 </html>
