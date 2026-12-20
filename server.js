@@ -66,8 +66,9 @@ const state = {
   saves: { H: { made: 0, shots: 0 }, A: { made: 0, shots: 0 } }, // Paraden: gehalten/Würfe aufs Tor (je Torhüter-Team)
   passes: { H: 0, A: 0 }, // Gespielte Pässe bei Unterzahl/leerem Tor
   hashtag: "", // frei eingegebener Hashtag, rotiert mit Halbzeit/Spieltag/Spielort in der Scorebug-Kopfzeile
-  timeoutStatRows: { // kurze Spielstatistik während eines Timeouts, von Hand in der Steuerung gepflegt
+  timeoutStatRows: { // kurze Spielstatistik während eines Timeouts bzw. der Endstatistik, von Hand in der Steuerung gepflegt
     shooting: { H: "", A: "" }, turnovers: { H: "", A: "" }, suspensions: { H: "", A: "" }, duration: { H: "", A: "" },
+    nineM: { H: "", A: "" }, otherclear: { H: "", A: "" }, attackeff: { H: "", A: "" },
   },
   attackChart: { // Angriffsauswertung je Team: Freitext (z. B. "5/6 | 83%"), von Hand gepflegt; 7 Zonen von links nach rechts
     H: { sevenm: "", breakthrough: "", longdistance: "", zones: ["", "", "", "", "", "", ""] },
@@ -79,7 +80,8 @@ const state = {
     sub: null, fulltime: null, results: null, social: null, statkarte: null,
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
     emptygoal: { H: false, A: false },
-    topscorers: false, goaltimeline: false, halftimeStats: false, attackchart: null, goalswindow: false,
+    topscorers: false, goaltimeline: null, halftimeStats: false, attackchart: null, goalswindow: false,
+    finalStats: false,
   },
   events: [], // Karten/Zeitstrafen/Wechsel (für Companion-Anzeige und Verlauf)
 };
@@ -322,8 +324,8 @@ app.get("/api/select/nr/:team/:nr", (req, res) => {
 const TOGGLES = {
   scorebug: "scorebug", "lineup-h": "lineupH", "lineup-a": "lineupA", referees: "referees",
   konter: "konter", "last-goal": "lastgoal", paraden: "paraden", "timeout-stats": "timeoutStats",
-  "top-scorers": "topscorers", "goal-timeline": "goaltimeline", "halftime-stats": "halftimeStats",
-  "goals-window": "goalswindow",
+  "top-scorers": "topscorers", "halftime-stats": "halftimeStats",
+  "goals-window": "goalswindow", "final-stats": "finalStats",
 };
 app.get("/api/show/:name{/:mode}", (req, res) => {
   const key = TOGGLES[req.params.name];
@@ -353,7 +355,7 @@ app.get("/api/timeout/:team{/:mode}", (req, res) => {
   state.show.timeout = { team: t, startedAt: nowMs() };
   ok(res, { timeouts: state.timeouts });
 });
-const TIMEOUTSTAT_KEYS = ["shooting", "turnovers", "suspensions", "duration"];
+const TIMEOUTSTAT_KEYS = ["shooting", "turnovers", "suspensions", "duration", "nineM", "otherclear", "attackeff"];
 app.get("/api/timeoutstats/:key/:team/:value", (req, res) => {
   const { key, value } = req.params;
   if (!TIMEOUTSTAT_KEYS.includes(key)) return bad(res, "unbekannte Statistik-Zeile");
@@ -381,6 +383,15 @@ app.get("/api/attackchart/:team/show{/:mode}", (req, res) => {
   const mode = req.params.mode || "toggle";
   const active = state.show.attackchart && state.show.attackchart.team === t;
   state.show.attackchart = mode === "off" || (mode !== "on" && active) ? null : { team: t };
+  ok(res);
+});
+
+// Tor-Verteilung: Balkendiagramm je Minute – 1. oder 2. Halbzeit auswählbar, erneuter Klick auf dieselbe Halbzeit blendet aus
+app.get("/api/goaltimeline/:half{/:mode}", (req, res) => {
+  const half = Number(req.params.half) === 2 ? 2 : 1;
+  const mode = req.params.mode || "toggle";
+  const active = state.show.goaltimeline && state.show.goaltimeline.half === half;
+  state.show.goaltimeline = mode === "off" || (mode !== "on" && active) ? null : { half };
   ok(res);
 });
 
@@ -579,7 +590,8 @@ app.get("/api/hide-all", (req, res) => {
     sub: null, fulltime: null, results: null, social: null, statkarte: null,
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
     emptygoal: { H: false, A: false },
-    topscorers: false, goaltimeline: false, halftimeStats: false, attackchart: null, goalswindow: false,
+    topscorers: false, goaltimeline: null, halftimeStats: false, attackchart: null, goalswindow: false,
+    finalStats: false,
   });
   ok(res);
 });

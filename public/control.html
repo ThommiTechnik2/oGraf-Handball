@@ -54,8 +54,10 @@
       <button data-api="show/paraden/toggle" data-key="paraden">Paraden</button>
       <button data-api="show/last-goal/toggle" data-key="lastgoal">Zeit seit letztem Tor</button>
       <button data-api="show/halftime-stats/toggle" data-key="halftimeStats">Halbzeit-Statistik</button>
+      <button data-api="show/final-stats/toggle" data-key="finalStats">Endstatistik</button>
       <button data-api="show/top-scorers/toggle" data-key="topscorers">Top-Torschützen</button>
-      <button data-api="show/goal-timeline/toggle" data-key="goaltimeline">Tor-Verteilung</button>
+      <button data-api="goaltimeline/1/toggle" data-key="gt1">Tor-Verteilung 1. HZ</button>
+      <button data-api="goaltimeline/2/toggle" data-key="gt2">Tor-Verteilung 2. HZ</button>
       <button data-api="show/goals-window/toggle" data-key="goalswindow">Tore – letzte Minuten</button>
       <button class="big warn" data-api="hide-all">Alles aus</button>
     </div>
@@ -96,6 +98,17 @@
     </div>
     <p class="sel-info" id="htLabel">bereit</p>
     <small>Blendet nacheinander ein: Halbzeitstand → Statistik → Top-Torschützen → Tor-Verteilung → Angriffsauswertung Heim → Angriffsauswertung Gast. Ohne Statistiker vor Ort einfach durchklicken – fehlende Werte zeigen „–".</small>
+  </section>
+
+  <section class="wide">
+    <h2>Spielende-Ablauf</h2>
+    <div class="g">
+      <button class="big" id="ftStart">Start</button>
+      <button class="big" id="ftNext">Nächste</button>
+      <button class="big warn" id="ftStop">Stop (sanft ausblenden)</button>
+    </div>
+    <p class="sel-info" id="ftLabel">bereit</p>
+    <small>Blendet nacheinander ein: Endstatistik → Top-Torschützen → Tor-Verteilung 2. Halbzeit → Angriffsauswertung Heim → Angriffsauswertung Gast. Der Endstand selbst erscheint automatisch beim Abpfiff.</small>
   </section>
 
   <section class="wide">
@@ -212,7 +225,7 @@ function build(st) {
 }
 function mmss(ms) { const t = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); }
 
-const TS_ROWS = [["shooting", "Wurfquote"], ["turnovers", "Ballverluste"], ["suspensions", "Zeitstrafen"], ["duration", "Angriffsdauer (Sek.)"]];
+const TS_ROWS = [["shooting", "Wurfquote"], ["turnovers", "Ballverluste"], ["suspensions", "Zeitstrafen"], ["duration", "Angriffsdauer (Sek.)"], ["nineM", "9m-Würfe"], ["otherclear", "Sonstige klare Würfe"], ["attackeff", "Angriffseffizienz"]];
 let toStatsBuilt = false;
 function buildToStats(st) {
   if (toStatsBuilt) return;
@@ -253,7 +266,7 @@ const HALFTIME_SEQ = [
   { label: "Halbzeitstand", on: "fulltime/half", off: "fulltime/off" },
   { label: "Statistik", on: "show/halftime-stats/on", off: "show/halftime-stats/off" },
   { label: "Top-Torschützen", on: "show/top-scorers/on", off: "show/top-scorers/off" },
-  { label: "Tor-Verteilung", on: "show/goal-timeline/on", off: "show/goal-timeline/off" },
+  { label: "Tor-Verteilung", on: "goaltimeline/1/on", off: "goaltimeline/1/off" },
   { label: "Angriffsauswertung Heim", on: "attackchart/H/show/on", off: "attackchart/H/show/off" },
   { label: "Angriffsauswertung Gast", on: "attackchart/A/show/on", off: "attackchart/A/show/off" },
 ];
@@ -271,6 +284,27 @@ $("htNext").onclick = () => {
 };
 $("htStop").onclick = () => { htHideCurrent(); htIdx = -1; htUpdateLabel(); };
 
+const FULLTIME_SEQ = [
+  { label: "Endstatistik", on: "show/final-stats/on", off: "show/final-stats/off" },
+  { label: "Top-Torschützen", on: "show/top-scorers/on", off: "show/top-scorers/off" },
+  { label: "Tor-Verteilung 2. HZ", on: "goaltimeline/2/on", off: "goaltimeline/2/off" },
+  { label: "Angriffsauswertung Heim", on: "attackchart/H/show/on", off: "attackchart/H/show/off" },
+  { label: "Angriffsauswertung Gast", on: "attackchart/A/show/on", off: "attackchart/A/show/off" },
+];
+let ftIdx = -1;
+function ftUpdateLabel() {
+  $("ftLabel").textContent = ftIdx < 0 ? "bereit" : `Schritt ${ftIdx + 1}/${FULLTIME_SEQ.length}: ${FULLTIME_SEQ[ftIdx].label}`;
+}
+function ftHideCurrent() { if (ftIdx >= 0) call(FULLTIME_SEQ[ftIdx].off); }
+$("ftStart").onclick = () => { ftHideCurrent(); ftIdx = 0; call(FULLTIME_SEQ[ftIdx].on); ftUpdateLabel(); };
+$("ftNext").onclick = () => {
+  if (ftIdx < 0) return;
+  ftHideCurrent();
+  if (ftIdx >= FULLTIME_SEQ.length - 1) { ftIdx = -1; ftUpdateLabel(); return; }
+  ftIdx += 1; call(FULLTIME_SEQ[ftIdx].on); ftUpdateLabel();
+};
+$("ftStop").onclick = () => { ftHideCurrent(); ftIdx = -1; ftUpdateLabel(); };
+
 function render(st) {
   S = st;
   const sig = JSON.stringify([st.data.presets, st.data.results, st.data.social, st.data.statcards, st.data.match]);
@@ -283,7 +317,8 @@ function render(st) {
     "ft-half": sh.fulltime && sh.fulltime.kind === "half", "ft-final": sh.fulltime && sh.fulltime.kind === "final",
     "ac-h": sh.attackchart && sh.attackchart.team === "H", "ac-a": sh.attackchart && sh.attackchart.team === "A",
     konter: sh.konter, paraden: sh.paraden, lastgoal: sh.lastgoal, timeoutStats: sh.timeoutStats,
-    halftimeStats: sh.halftimeStats, topscorers: sh.topscorers, goaltimeline: sh.goaltimeline, goalswindow: sh.goalswindow,
+    halftimeStats: sh.halftimeStats, finalStats: sh.finalStats, topscorers: sh.topscorers, goalswindow: sh.goalswindow,
+    gt1: sh.goaltimeline && sh.goaltimeline.half === 1, gt2: sh.goaltimeline && sh.goaltimeline.half === 2,
     "eg-h": sh.emptygoal && sh.emptygoal.H, "eg-a": sh.emptygoal && sh.emptygoal.A,
   };
   if (sh.lowerthird) active["lt-" + sh.lowerthird.key] = true;

@@ -301,6 +301,16 @@
     <div class="bc-body" id="htsBody"></div>
   </div>
 
+  <div id="finalStatsCard" class="bigcard">
+    <div class="bc-header">
+      <span class="bc-team" id="fsTeamH"></span>
+      <div class="bc-mid"><span class="bc-flag" id="fsFlagH"></span><div><div class="bc-tag" id="fsTag">Spielende</div><div class="bc-score" id="fsScore">0-0</div></div><span class="bc-flag" id="fsFlagA"></span></div>
+      <span class="bc-team" id="fsTeamA"></span>
+    </div>
+    <div class="bc-pill-row"><span class="bc-pill">Statistik</span></div>
+    <div class="bc-body" id="fsBody"></div>
+  </div>
+
   <div id="topscorersCard" class="bigcard">
     <div class="bc-header">
       <span class="bc-team" id="tsTeamH"></span>
@@ -440,6 +450,7 @@
     renderLower(state);
     renderStatcard(state);
     renderHalftimeStats(state);
+    renderFinalStats(state);
     renderTopscorers(state);
     renderGoalTimeline(state);
     renderAttackChart(state);
@@ -615,12 +626,37 @@
       `<div class="stat-row"><span class="stat-val">${h}</span><span class="stat-label">${label}</span><span class="stat-val">${a}</span></div>`).join("");
   }
 
+  // Endstatistik: Vollbild-Tabelle zum Spielende, von Hand gepflegte Zeilen + automatisch mitgezählte Konter/Paraden
+  function renderFinalStats(state) {
+    const { show, timeoutStatRows, fastbreaks, saves, attackChart } = state;
+    el("finalStatsCard").classList.toggle("show", !!show.finalStats);
+    if (!show.finalStats) return;
+    fillBcHeader("fs", state, "Spielende");
+    const r = timeoutStatRows;
+    const pct = (made, att) => (att ? Math.round((made / att) * 100) : 0);
+    const rows = [
+      [r.shooting.H || "–", "Wurfquote", r.shooting.A || "–"],
+      [attackChart.H.sevenm || "–", "7-Meter", attackChart.A.sevenm || "–"],
+      [`${fastbreaks.H.made}/${fastbreaks.H.att} | ${pct(fastbreaks.H.made, fastbreaks.H.att)}%`, "Konter", `${fastbreaks.A.made}/${fastbreaks.A.att} | ${pct(fastbreaks.A.made, fastbreaks.A.att)}%`],
+      [r.nineM.H || "–", "9m-Würfe", r.nineM.A || "–"],
+      [r.otherclear.H || "–", "Sonstige klare Würfe", r.otherclear.A || "–"],
+      [`${saves.H.made}/${saves.H.shots} | ${pct(saves.H.made, saves.H.shots)}%`, "Torhüterparaden", `${saves.A.made}/${saves.A.shots} | ${pct(saves.A.made, saves.A.shots)}%`],
+      [r.turnovers.H || "–", "Ballverluste", r.turnovers.A || "–"],
+      [r.suspensions.H || "–", "Zeitstrafen", r.suspensions.A || "–"],
+      [r.attackeff.H || "–", "Angriffseffizienz", r.attackeff.A || "–"],
+      [r.duration.H ? r.duration.H + "s" : "–", "Angriffsdauer", r.duration.A ? r.duration.A + "s" : "–"],
+    ];
+    el("fsBody").innerHTML = rows.map(([h, label, a]) =>
+      `<div class="stat-row"><span class="stat-val">${h}</span><span class="stat-label">${label}</span><span class="stat-val">${a}</span></div>`).join("");
+  }
+
   // Top-Torschützen: automatisch aus den Tor-Events berechnet, je Team die 5 besten Werferinnen/Werfer
   function renderTopscorers(state) {
     const { show, events, data } = state;
     el("topscorersCard").classList.toggle("show", !!show.topscorers);
     if (!show.topscorers) return;
-    fillBcHeader("ts", state, "Ende 1. Halbzeit");
+    const matchOver = show.fulltime && show.fulltime.kind === "final";
+    fillBcHeader("ts", state, matchOver ? "Spielende" : "Ende 1. Halbzeit");
     for (const team of ["H", "A"]) {
       const tally = new Map();
       events.filter((e) => e.type === "goal" && e.team === team && e.nr != null).forEach((e) => {
@@ -640,14 +676,16 @@
     }
   }
 
-  // Tor-Verteilung: Balkendiagramm je Minute der 1. Halbzeit, automatisch aus den Tor-Events berechnet (Balken wachsen proportional)
+  // Tor-Verteilung: Balkendiagramm je Minute der gewählten Halbzeit, automatisch aus den Tor-Events berechnet (Balken wachsen proportional)
   function renderGoalTimeline(state) {
     const { show, events, data } = state;
-    el("goaltimelineCard").classList.toggle("show", !!show.goaltimeline);
-    if (!show.goaltimeline) return;
-    fillBcHeader("gt", state, "Ende 1. Halbzeit");
+    const gt = show.goaltimeline;
+    el("goaltimelineCard").classList.toggle("show", !!gt);
+    if (!gt) return;
+    fillBcHeader("gt", state, gt.half === 2 ? "Spielende" : "Ende 1. Halbzeit");
     const halfMin = Number((data.match || {}).halbzeit_min || 30);
-    el("gtPillLabel").textContent = "1. Halbzeit";
+    const offsetMin = gt.half === 2 ? halfMin : 0;
+    el("gtPillLabel").textContent = gt.half === 2 ? "2. Halbzeit" : "1. Halbzeit";
     el("tlAxis").innerHTML = ["START", `${Math.round(halfMin / 3)} MIN`, `${Math.round((halfMin / 3) * 2)} MIN`, `${halfMin} MIN`]
       .map((t) => `<span>${t}</span>`).join("");
     setCrest(el("tlFlagH"), (data.match || {}).kurz_home || "H", (data.design || {}).home_color, (data.design || {}).logo_home);
@@ -655,7 +693,9 @@
 
     const byMinute = { H: new Array(halfMin + 1).fill(0), A: new Array(halfMin + 1).fill(0) };
     events.filter((e) => e.type === "goal").forEach((e) => {
-      const min = Math.min(halfMin, Math.max(0, parseInt(e.minute, 10) - 1 || 0));
+      const absMin = Math.max(0, parseInt(e.minute, 10) - 1 || 0);
+      const min = absMin - offsetMin;
+      if (min < 0 || min > halfMin) return;
       if (byMinute[e.team]) byMinute[e.team][min] += 1;
     });
     const maxCount = Math.max(1, ...byMinute.H, ...byMinute.A);
