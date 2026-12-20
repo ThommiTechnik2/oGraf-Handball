@@ -55,6 +55,7 @@ const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9äöüß]/g, 
 const yes = (v) => v === true || /^(J|JA|X|1|Y|YES|TRUE|WAHR|✓)$/i.test(String(v === null || v === undefined ? "" : v).trim());
 const teamCode = (v) => (/^(A|G)/i.test(String(v === null || v === undefined ? "" : v).trim()) ? "A" : "H");
 const text = (v) => (v === null || v === undefined ? "" : String(v));
+const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
 
 // gesuchte Felder -> mögliche Beschriftungen (normalisiert)
 // Handball-Positionen: TW (Torwart), RL/RM/RR (Rückraum links/Mitte/rechts), LA/RA (Außen links/rechts), KM (Kreisläufer)
@@ -108,7 +109,7 @@ async function loadPlayers() {
     .filter((f) => text(get(f, "last")).trim() || text(get(f, "first")).trim())
     .map((f) => ({
       team: teamCode(get(f, "team")),
-      nr: Number(get(f, "nr")),
+      nr: num(get(f, "nr")),
       last: text(get(f, "last")),
       first: text(get(f, "first")),
       pos: text(get(f, "pos")),

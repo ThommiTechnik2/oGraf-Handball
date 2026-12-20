@@ -85,7 +85,7 @@ function selected() {
   state.select.index = ((state.select.index % l.length) + l.length) % l.length;
   return l[state.select.index];
 }
-const fmt = (p) => (p ? `${p.nr} ${p.last}` : "-");
+const fmt = (p) => (p ? `${p.nr ?? "–"} ${p.last}` : "-");
 const clockLabel = () => `${Math.floor(clockMs() / 60000) + 1}'`;
 
 // abgelaufene Zeitstrafen nach 5 s "frei" wieder entfernen, Rest mit Restzeit versehen
