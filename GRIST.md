@@ -42,6 +42,9 @@ Vorhandene Tabellen werden nie überschrieben oder ergänzt. Zum Neuanlegen: Tab
 
 | Tabelle | Inhalt |
 |---|---|
+| Vereine | alle Vereine der Liga: Name, Kürzel, Liga, Farbe, Logo, Trainer |
+| Kader | alle Spieler dieser Vereine, mit Status für den Spieltag |
+| Spieltag | Auswahl von Heim und Gast (nur die erste Zeile zählt) |
 | Design | Farben, Schriften, Timing, Positionen, Logo-Pfade (Schlüssel/Wert) |
 | Spiel | Teams, Kürzel, Farben, Schiedsrichter, Kommentator, Reporter (Schlüssel/Wert) |
 | Spieler | eine Zeile pro Spieler (Team H/A, Nr, Name, Position, Start-Sieben, Kapitän, Foto, Stats, 7m, Zeitstrafen) |
@@ -50,6 +53,19 @@ Vorhandene Tabellen werden nie überschrieben oder ergänzt. Zum Neuanlegen: Tab
 | Ergebnisse | Ergebnis-Tabellen, eine Zeile pro Spiel; Zeilen mit gleicher ID bilden eine Tabelle, ohne Tore erscheint „–:–“ |
 | Social | Social-Balken, 1–2 Zeilen; Icon: `web`, `instagram`, `video`, `mail`, `hashtag` oder Bilddatei in `data/` bzw. URL |
 | Automatik | Regeln: Grafik bei bestimmter Spielminute ein-/ausblenden |
+
+## Spieltag vorbereiten
+
+1. Seite **Spieltag** öffnen, oben **Heim** und **Gast** auswählen. Darunter erscheinen nur noch die Kader dieser beiden Vereine.
+2. Bei jedem Spieler den **Status** setzen: `Start`, `Bank` oder `nicht dabei`. Ohne Status gilt „nicht dabei“.
+   Der Status bleibt vom letzten Spiel stehen.
+3. In der Steuerung **Grist neu laden**. Sie meldet Auffälligkeiten, z. B. 6 statt 7 auf Start, fehlende oder doppelte Nummern.
+
+Aus `Vereine` kommen Name, Kürzel, Farbe, Logo und Trainer. Diese Angaben haben Vorrang vor `Spiel`, `Design` und `Staff`; ohne Farbe gilt die aus `Design`.
+Ist auf einer Seite kein Verein gewählt, gelten dort wie bisher `Spiel`, `Design`, `Staff` und `Spieler`.
+
+In `Kader` ist **Jahrgang** das Geburtsjahr, die Vorstellung zeigt es statt des Alters. **Erfolge** wird noch nicht angezeigt.
+Die Spalte **Seite** ist eine Formel für den Filter, nicht ändern.
 
 ## Spalten in `Spieler`
 
@@ -72,4 +88,4 @@ Meldet Anzahl je Team, Start-Sieben (7?), genau ein Torwart und **unbekannte Pos
 
 ## Neu laden
 
-`http://localhost:3000/api/reload` lädt Grist neu (auch als Taste in Companion vorzusehen). Mit `GRIST_POLL_SEC` (z. B. 5) geht es automatisch, aber dann kann ein Eintrag mitten in der Sendung in der Grafik landen.
+`http://localhost:3001/api/reload` lädt Grist neu (auch als Taste in Companion vorzusehen). Mit `GRIST_POLL_SEC` (z. B. 5) geht es automatisch, aber dann kann ein Eintrag mitten in der Sendung in der Grafik landen.

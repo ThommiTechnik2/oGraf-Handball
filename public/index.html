@@ -922,7 +922,7 @@
     el("pcPhoto").classList.toggle("hidden", !p.photo);
     el("pcPhoto").style.backgroundImage = p.photo ? `url("${encodeURI(logoUrl(p.photo)).replace(/"/g, "%22")}")` : "";
     const played = Number(p.games) > 0; // Grist liefert für leere Zahlenfelder 0, die nicht als Wert zeigen
-    const stats = [["Alter", Number(p.age) > 0 ? p.age : ""], ["Spiele", played ? p.games : ""], ["Tore", played ? p.goals : ""], ["7-Meter", /[1-9]/.test(p.sevenm ?? "") ? p.sevenm : ""]].filter(([, v]) => v !== null && String(v).trim() !== "");
+    const stats = [["Jahrgang", p.year], ["Alter", Number(p.age) > 0 ? p.age : ""], ["Spiele", played ? p.games : ""], ["Tore", played ? p.goals : ""], ["7-Meter", /[1-9]/.test(p.sevenm ?? "") ? p.sevenm : ""]].filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
     el("pcStats").classList.toggle("hidden", !stats.length);
     el("pcStats").innerHTML = stats.map(([l, v]) => `<div class="pc-stat"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
   }

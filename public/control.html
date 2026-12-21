@@ -204,8 +204,8 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 let S = null, offset = 0, built = "";
-const call = (p) => fetch("/api/" + p).then((r) => r.json()).then((j) => { if (!j.ok && j.error) flash(j.error); }).catch(() => flash("Server nicht erreichbar"));
-function flash(t) { const c = $("conn"); c.textContent = t; c.style.color = "#e63946"; setTimeout(() => { c.style.color = ""; c.textContent = "verbunden"; }, 2500); }
+const call = (p) => fetch("/api/" + p).then((r) => r.json()).then((j) => { if (!j.ok && j.error) flash(j.error); else if (j.hinweise && j.hinweise.length) flash("Grist: " + j.hinweise.join(" · "), 8000); }).catch(() => flash("Server nicht erreichbar"));
+function flash(t, ms = 2500) { const c = $("conn"); c.textContent = t; c.style.color = "#e63946"; setTimeout(() => { c.style.color = ""; c.textContent = "verbunden"; }, ms); }
 document.addEventListener("click", (e) => { const b = e.target.closest("button[data-api]"); if (b) call(b.dataset.api); });
 $("newGame").onclick = async () => {
   if (!confirm("Neues Spiel? Spielstand, Uhr, Karten, Zeitstrafen und Statistiken werden gelöscht und alle Grafiken ausgeblendet.")) return;

@@ -5,6 +5,7 @@ const path = require("path");
 const http = require("http");
 const express = require("express");
 const { WebSocketServer } = require("ws");
+const { applyKader } = require("./kader"); // Spieltag: Heim/Gast und Aufgebot aus Vereine + Kader
 const grist = require("./grist"); // primäre Datenquelle (GRIST_DOC, GRIST_KEY) – siehe GRIST.md
 
 const PORT = process.env.PORT || 3000;
@@ -39,6 +40,7 @@ function buildData(rows, players) {
   return { design: rows.design || {}, match: rows.match || {}, players, staff, presets, results, social, statcards };
 }
 
+let hinweise = []; // Auffälligkeiten beim letzten Laden (z. B. nur 6 Spieler auf Start)
 async function loadData() {
   if (!grist.enabled) {
     console.log("Grist nicht konfiguriert (GRIST_DOC/GRIST_KEY fehlen oder ~/.handball-grist.json) – Spieler-/Tabellendaten bleiben leer.");
@@ -47,8 +49,13 @@ async function loadData() {
   try {
     const rows = await grist.loadRows();
     const players = await grist.loadPlayers();
-    data = buildData(rows, players);
+    const neu = buildData(rows, players);
+    const kader = applyKader(neu, rows);
+    data = neu;
+    hinweise = kader.hinweise;
     console.log(`Grist geladen: ${data.players.length} Spieler, Tabellen: ${Object.keys(rows).join(", ") || "(keine)"}`);
+    kader.info.forEach((x) => console.log("Spieltag: " + x));
+    hinweise.forEach((x) => console.log("  Hinweis: " + x));
   } catch (e) {
     console.error("Grist-Laden fehlgeschlagen:", e.message);
   }
@@ -687,7 +694,7 @@ app.get("/api/hashtag{/:value}", (req, res) => {
 
 // Grist neu laden
 app.get("/api/reload", async (req, res) => {
-  try { await loadData(); ok(res); } catch (e) { bad(res, e.message); }
+  try { await loadData(); ok(res, { hinweise }); } catch (e) { bad(res, e.message); }
 });
 
 // ------------------------------------------------------------------ Start

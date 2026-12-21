@@ -5,18 +5,24 @@
 
 const path = require("path");
 const grist = require(path.join(__dirname, "..", "grist.js"));
+const { applyKader } = require(path.join(__dirname, "..", "kader.js"));
 
 // Handball-Positionskürzel (deutsch + englisch)
 const KNOWN = new Set(("TW RL RM RR LA RA KM GK LB CB RB LW RW PV").split(" "));
 
 (async () => {
   if (!grist.enabled) { console.error("Dokument-ID und Schlüssel fehlen: GRIST_DOC und GRIST_KEY setzen oder ~/.handball-grist.json anlegen (Vorlage: grist.example.json)."); process.exit(2); }
-  const players = await grist.loadPlayers();
+  // wie im Server: ist in "Spieltag" ein Verein gewählt, kommt das Aufgebot aus Vereine + Kader
+  const daten = { players: await grist.loadPlayers(), staff: [], match: {}, design: {} };
+  const kader = applyKader(daten, await grist.loadRows());
+  const players = daten.players;
   console.log(`Grist: ${grist.config.URL}  Dokument ${grist.config.DOC}  Tabelle ${grist.config.TABLE}`);
   console.log(`Konfiguration: ${grist.config.source}`);
   console.log(`${players.length} Spieler gelesen\n`);
   let problems = 0;
   const warn = (m) => { problems++; console.log("  ⚠ " + m); };
+  kader.info.forEach((x) => console.log("Spieltag: " + x));
+  kader.hinweise.forEach(warn);
   for (const team of ["H", "A"]) {
     const all = players.filter((p) => p.team === team);
     const st = all.filter((p) => p.starter);

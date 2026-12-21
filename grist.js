@@ -124,8 +124,8 @@ async function loadPlayers() {
     }));
 }
 
-// ---- Alle übrigen Tabellen (Design, Spiel, Staff, Bauchbinden, Ergebnisse, Social, Automatik, Vereine, Kader) ----
-const TABLES = { design: "Design", match: "Spiel", Staff: "Staff", Bauchbinden: "Bauchbinden", Ergebnisse: "Ergebnisse", Social: "Social", Automatik: "Automatik", Vereine: "Vereine", Kader: "Kader", Statistikkarten: "Statistikkarten" };
+// ---- Alle übrigen Tabellen (Design, Spiel, Staff, Bauchbinden, Ergebnisse, Social, Automatik, Vereine, Kader, Spieltag) ----
+const TABLES = { design: "Design", match: "Spiel", Staff: "Staff", Bauchbinden: "Bauchbinden", Ergebnisse: "Ergebnisse", Social: "Social", Automatik: "Automatik", Vereine: "Vereine", Kader: "Kader", Spieltag: "Spieltag", Statistikkarten: "Statistikkarten" };
 const KEY_VALUE = new Set(["design", "match"]);
 const cell = (v) => (v === null || v === undefined ? "" : v);
 
@@ -138,7 +138,8 @@ async function readTable(id) {
   return {
     heads,
     rows: (body.records || []).map((r) => {
-      const o = {};
+      // Zeilennummer für Verweise (Kader.Verein -> Vereine), nicht aufzählbar, damit leere Zeilen leer bleiben
+      const o = Object.defineProperty({}, "_id", { value: r.id });
       for (const h of heads) o[h.label] = cell((r.fields || {})[h.id]);
       return o;
     }),
@@ -187,4 +188,4 @@ async function allRecords(id) { return (await api(`/tables/${encodeURIComponent(
 async function tableIds() { return ((await api("/tables")).tables || []).map((t) => t.id); }
 async function recordCount(id) { return ((await api(`/tables/${encodeURIComponent(id)}/records`)).records || []).length; }
 
-module.exports = { enabled, loadPlayers, loadRows, TABLES, createTable, addRecords, addColumns, columnsOf, deleteRows, upsert, allRecords, tableIds, recordCount, POLL_SEC, config: { URL: URL_, DOC, source: L.file || "Umgebungsvariablen", get TABLE() { return tableId || "(wird gesucht)"; } } };
+module.exports = { api, enabled, loadPlayers, loadRows, TABLES, createTable, addRecords, addColumns, columnsOf, deleteRows, upsert, allRecords, tableIds, recordCount, POLL_SEC, config: { URL: URL_, DOC, source: L.file || "Umgebungsvariablen", get TABLE() { return tableId || "(wird gesucht)"; } } };
