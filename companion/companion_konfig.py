@@ -161,11 +161,11 @@ def seite_spiel():
                           f"{j('show.timeout.team')} == '{t}'")
 
     return baue_seite(SPIEL, "HB Spiel", [
-        [stand("H"), team_taste("H", "{K}\\n+1", "score/H/1"), team_taste("H", "{K} TOR\\nZURÜCK", "goal/H/undo"),
+        [stand("H"), team_taste("H", "{K}\\nKORREKTUR\\n+1", "score/H/1"), team_taste("H", "{K} TOR\\nZURÜCK", "goal/H/undo"),
          taste(t_ausdruck(UHR + "\\n${" + j("clock.half") + "}. HZ"), [], "anzeige",
                [farbe_wenn(f"bool({j('clock.running')})", "gruen")], ausdruck=True, groesse=34),
          taste(t_ausdruck("GEWÄHLT\\n" + GEWAEHLT), [], "anzeige", ausdruck=True),
-         team_taste("A", "{K} TOR\\nZURÜCK", "goal/A/undo"), team_taste("A", "{K}\\n+1", "score/A/1"), stand("A")],
+         team_taste("A", "{K} TOR\\nZURÜCK", "goal/A/undo"), team_taste("A", "{K}\\nKORREKTUR\\n+1", "score/A/1"), stand("A")],
         [api("UHR\\nSTART", "clock/start", "gruen"), api("UHR\\nPAUSE", "clock/pause", "alarm"),
          api("UHR\\n−1 s", "clock/adjust/-1"), api("UHR\\n+1 s", "clock/adjust/1"),
          api("UHR\\n−1 min", "clock/adjust/-60"), api("UHR\\n+1 min", "clock/adjust/60"),
@@ -282,7 +282,8 @@ def seite_ablauf():
          vollbild("END-\\nSTATISTIK", "end", "show/final-stats/on", zeigt("finalStats")),
          vollbild(*top), vollbild("TORE\\n2. HZ", "zeit", "goaltimeline/2/on", f"{j('show.goaltimeline.half')} == 2"),
          vollbild(*ah), vollbild(*ag)],
-        [],
+        # löscht Spielstand, Uhr und Statistik, deshalb lange halten und abseits der übrigen Tasten
+        [api("NEUES\\nSPIEL\\n(2 s halten)", "game/new", "alarm", halten=2000)],
     ])
 
 

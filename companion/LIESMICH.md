@@ -16,6 +16,9 @@ Vorher unter *Import / Export* den aktuellen Stand exportieren.
    Surfaces und Settings unverändert lassen.
 3. Grafik-Server starten: `PORT=3001 npm start`
 
+Nur eine einzelne Seite übernehmen (eigene Änderungen auf den anderen Seiten bleiben erhalten): beim Import statt
+*Full Import* die Seite auswählen, als Ziel dieselbe Seitennummer nehmen und die Verbindung *Handball* zuordnen.
+
 Anderer Rechner oder Port: *Connections → Handball → Base URL* ändern (nur dort).
 
 ## Seiten
@@ -28,13 +31,13 @@ Die unterste Reihe ist auf jeder Seite gleich: Seitenwechsel und ALLES AUS (0,6 
 | 2 / 3 | Heim / Gast | 16 Spieler; Tor, 7M-Tor, 2 Minuten, Gelb, Rot, Bauchbinden |
 | 4 | Bauchbinden | Kommentator, Experte, Reporter, Schiedsrichter, 16 Presets aus Grist |
 | 5 | Grafik | Aufstellungen, Tore der letzten Minuten, aus Grist: 4 Social, 8 Ergebnisse, 8 Statistikkarten; Grist neu laden |
-| 6 | Ablauf | Halbzeit und Spielende von links nach rechts; jede Taste blendet die vorherige Grafik aus |
+| 6 | Ablauf | Halbzeit und Spielende von links nach rechts; jede Taste blendet die vorherige Grafik aus; NEUES SPIEL (2 s halten) setzt alles auf Anfang |
 | 7 | Statistik | Konter, Paraden, Pässe zählen und zeigen; letzte Zeitstrafe löschen |
 
 Farben: hellrot = auf Sendung, blau = Heim, violett = Gast, türkis = gewählter Spieler, braun = aktuelle Seite.
 
 **Tor mit Schütze:** Teamseite → Spieler → TOR. Beim Wechsel auf eine Teamseite ist immer der erste Spieler gewählt.
-`+1` auf der Seite Spiel zählt ohne Schütze.
+KORREKTUR +1 auf der Seite Spiel ändert nur die Zahl, ohne Namen und ohne Statistik.
 
 ## Technik
 
