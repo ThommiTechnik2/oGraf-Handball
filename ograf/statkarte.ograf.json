@@ -1,0 +1,115 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "handball-statkarte",
+  "version": "1",
+  "name": "Handball Statistik-Karte",
+  "description": "Werte einer Person, links oben",
+  "main": "statkarte.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "actionDurations": [
+    {
+      "type": "playAction",
+      "duration": 250
+    },
+    {
+      "type": "updateAction",
+      "duration": 0
+    },
+    {
+      "type": "stopAction",
+      "duration": 250
+    }
+  ],
+  "renderRequirements": [
+    {
+      "resolution": {
+        "width": {
+          "exact": 1920
+        },
+        "height": {
+          "exact": 1080
+        }
+      }
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "team": {
+        "type": "object",
+        "title": "Team",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": "Team"
+          },
+          "code": {
+            "type": "string",
+            "title": "Kürzel",
+            "default": "TEA"
+          },
+          "color": {
+            "type": "string",
+            "title": "Trikotfarbe",
+            "gddType": "color-rrggbb",
+            "pattern": "^#[0-9a-f]{6}$",
+            "default": "#555555"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo (URL)",
+            "default": ""
+          }
+        }
+      },
+      "nr": {
+        "type": "string",
+        "title": "Nummer",
+        "default": ""
+      },
+      "name": {
+        "type": "string",
+        "title": "Name",
+        "default": ""
+      },
+      "title": {
+        "type": "string",
+        "title": "Titel",
+        "default": ""
+      },
+      "line1": {
+        "type": "string",
+        "title": "Zeile 1 (Text: Wert)",
+        "default": ""
+      },
+      "line2": {
+        "type": "string",
+        "title": "Zeile 2 (Text: Wert)",
+        "default": ""
+      },
+      "form": {
+        "type": "array",
+        "title": "Würfe der Reihe nach (an = Tor)",
+        "items": {
+          "type": "boolean",
+          "title": "Tor",
+          "default": false
+        },
+        "default": []
+      },
+      "total": {
+        "type": "string",
+        "title": "Gesamt",
+        "default": ""
+      },
+      "pct": {
+        "type": "string",
+        "title": "Quote",
+        "default": ""
+      }
+    }
+  }
+}

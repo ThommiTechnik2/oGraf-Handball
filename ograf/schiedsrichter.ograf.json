@@ -1,0 +1,33 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "handball-schiedsrichter",
+  "version": "1",
+  "name": "Handball Schiedsrichter",
+  "description": "Namen der Schiedsrichter mit gemeinsamer Funktion, wahlweise mit Land",
+  "main": "schiedsrichter.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "actionDurations": [
+    { "type": "playAction", "duration": 250 },
+    { "type": "updateAction", "duration": 0 },
+    { "type": "stopAction", "duration": 250 }
+  ],
+  "renderRequirements": [
+    { "resolution": { "width": { "exact": 1920 }, "height": { "exact": 1080 } } }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "names": {
+        "type": "array",
+        "title": "Namen",
+        "maxItems": 4,
+        "items": { "type": "string", "default": "Vorname Name" },
+        "default": ["Vorname Name", "Vorname Name"]
+      },
+      "function": { "type": "string", "title": "Funktion", "default": "Schiedsrichter" },
+      "country": { "type": "string", "title": "Land, Kürzel (leer = ohne Pille)", "default": "" }
+    }
+  }
+}

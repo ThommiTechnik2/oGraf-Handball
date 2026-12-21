@@ -1,0 +1,106 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "handball-angriff",
+  "version": "1",
+  "name": "Handball Angriffsauswertung",
+  "description": "Angriffswerte und sieben Wurfzonen eines Teams",
+  "main": "angriff.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "actionDurations": [
+    {
+      "type": "playAction",
+      "duration": 300
+    },
+    {
+      "type": "updateAction",
+      "duration": 0
+    },
+    {
+      "type": "stopAction",
+      "duration": 300
+    }
+  ],
+  "renderRequirements": [
+    {
+      "resolution": {
+        "width": {
+          "exact": 1920
+        },
+        "height": {
+          "exact": 1080
+        }
+      }
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "team": {
+        "type": "object",
+        "title": "Team",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": "Team"
+          },
+          "code": {
+            "type": "string",
+            "title": "Kürzel",
+            "default": "TEA"
+          },
+          "color": {
+            "type": "string",
+            "title": "Trikotfarbe",
+            "gddType": "color-rrggbb",
+            "pattern": "^#[0-9a-f]{6}$",
+            "default": "#555555"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo (URL)",
+            "default": ""
+          }
+        }
+      },
+      "title": {
+        "type": "string",
+        "title": "Titel",
+        "default": "Angriffsauswertung"
+      },
+      "fastbreak": {
+        "type": "string",
+        "title": "Konter",
+        "default": ""
+      },
+      "sevenm": {
+        "type": "string",
+        "title": "7-Meter",
+        "default": ""
+      },
+      "breakthrough": {
+        "type": "string",
+        "title": "Durchbruch",
+        "default": ""
+      },
+      "longdistance": {
+        "type": "string",
+        "title": "Distanzwurf",
+        "default": ""
+      },
+      "zones": {
+        "type": "array",
+        "title": "Zonen von links nach rechts",
+        "maxItems": 7,
+        "items": {
+          "type": "string",
+          "title": "Wert",
+          "default": ""
+        },
+        "default": []
+      }
+    }
+  }
+}

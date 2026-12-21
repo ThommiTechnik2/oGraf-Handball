@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>oGraf-Handball – oGraf-Host</title>
+<style>html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; } #layer { position: absolute; inset: 0; }</style>
+</head>
+<body>
+<div id="layer"></div>
+<script type="module">
+/* oGraf-Host: lädt die Komponenten aus /ograf/ und steuert sie nach dem Serverzustand über die EBU-Befehle
+   load, updateAction, playAction und stopAction. Welche Grafik welche Daten bekommt, steht in host-daten.js. */
+import { grafiken } from "./host-daten.js";
+
+const layer = document.getElementById("layer");
+const media = (v) => (v ? (/^https?:\/\//i.test(v) ? v : `${location.origin}/media/${encodeURI(v)}`) : "");
+const G = {}; // Instanz -> { el, on, key }
+
+async function laden(instanz, komponente, ebene, data) {
+  const antwort = await fetch(`/ograf/${komponente}.ograf.json`);
+  if (!antwort.ok) throw new Error(`Manifest ${komponente}: HTTP ${antwort.status}`);
+  const manifest = await antwort.json();
+  const tag = "hb-" + komponente;
+  if (!customElements.get(tag)) customElements.define(tag, (await import(`/ograf/${manifest.main}`)).default);
+  const el = document.createElement(tag);
+  el.id = instanz;
+  el.style.zIndex = ebene; // Stapelfolge unabhängig davon, welche Grafik zuerst geladen wurde
+  layer.appendChild(el);
+  await el.load({ data, renderType: "realtime", renderCharacteristics: { resolution: { width: 1920, height: 1080 }, frameRate: 50 } });
+  return (G[instanz] = { el, on: false, key: JSON.stringify(data) });
+}
+
+const melden = (instanz) => (err) => console.error(instanz, err);
+
+// Daten gehen nur bei einer Änderung raus. Auf das Ende der Animationen wird nicht gewartet, sonst käme der nächste Zustand zu spät.
+async function steuern(instanz, komponente, ebene, data) {
+  let g = G[instanz];
+  if (!data) {
+    if (g && g.on) { g.on = false; g.el.stopAction({}).catch(melden(instanz)); }
+    return;
+  }
+  g ??= await laden(instanz, komponente, ebene, data);
+  const key = JSON.stringify(data);
+  if (key !== g.key) { g.key = key; g.el.updateAction({ data, skipAnimation: !g.on }).catch(melden(instanz)); }
+  if (!g.on) { g.on = true; g.el.playAction({ goto: 0 }).catch(melden(instanz)); }
+}
+
+// Taktgeber ist der Server: Von den letzten 30 Nachrichten zählt die mit der kürzesten Laufzeit,
+// sonst könnte eine verspätete Nachricht die Uhr kurz zurückspringen lassen.
+let abstaende = [];
+const lokal = (serverzeit) => serverzeit - Math.max(...abstaende);
+
+async function anwenden(state) {
+  const liste = grafiken(state, { media, lokal });
+  for (const [i, [instanz, komponente, data]] of liste.entries()) {
+    try { await steuern(instanz, komponente, i + 1, data); } // eine defekte Grafik hält die übrigen nicht auf
+    catch (err) { melden(instanz)(err); }
+  }
+}
+
+let kette = Promise.resolve(); // Zustände nacheinander abarbeiten
+// Nach einem Abbruch (z. B. Server-Neustart) jede Sekunde neu verbinden. Bis dahin bleibt das letzte Bild stehen.
+function verbinden() {
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onmessage = (e) => {
+    const { state } = JSON.parse(e.data);
+    abstaende = [...abstaende.slice(-29), state.clock.serverTime - Date.now()];
+    kette = kette.then(() => anwenden(state)).catch((err) => console.error(err));
+  };
+  ws.onclose = () => setTimeout(verbinden, 1000);
+}
+verbinden();
+</script>
+</body>
+</html>

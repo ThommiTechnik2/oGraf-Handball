@@ -21,7 +21,8 @@ Ohne `PORT` startet der Server auf 3000. Dieser Port ist hier durch die oGraf-Re
 
 | Ordner | Inhalt |
 |---|---|
-| `public/` | Grafikseite (`index.html`) und Steuerung (`control.html`) |
+| `public/` | Bisherige Grafikseite (`index.html`), oGraf-Host (`host.html`, Datenzuordnung in `host-daten.js`) und Steuerung (`control.html`) |
+| `ograf/` | Alle Grafiken als oGraf-Komponenten nach EBU OGraf v1 |
 | `companion/` | Konfiguration für Stream Deck XL, siehe [Anleitung](companion/LIESMICH.md) |
 | `casparcg/` | Key/Fill über SDI, 2 Kanäle 1080p50, siehe [Anleitung](casparcg/LIESMICH.md) |
 | `tools/` | Grist-Tabellen anlegen und prüfen |
@@ -33,6 +34,10 @@ Ohne `PORT` startet der Server auf 3000. Dieser Port ist hier durch die oGraf-Re
 - **Bauchbinden:** Spieler, Kommentator, Experte, Reporter, Schiedsrichter, freie Einträge aus Grist
 - **Vollbild:** Halbzeit- und Endstand, Halbzeit- und Endstatistik, Top-Torschützen, Tor-Verteilung, Angriffsauswertung
 - **Weitere:** Ergebnisse, Social
+
+### oGraf-Komponenten (EBU OGraf v1)
+
+Jede Grafik in `ograf/` besteht aus einem Manifest (`*.ograf.json`) und einer Web Component (`*.mjs`). `basis.mjs` und `vollbild.mjs` sind gemeinsame Grundlagen und müssen beim Weitergeben dabei sein. `http://localhost:3001/host.html` lädt die Komponenten und steuert sie nach dem Spielstand, bedient wird wie gewohnt über `control.html` oder Companion. Die bisherige Seite `http://localhost:3001/` sieht gleich aus und bleibt vorerst bestehen. In OBS nur eine von beiden verwenden.
 
 ## Handball-Regeln – Eckpunkte fürs Datenmodell
 

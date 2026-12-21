@@ -1,0 +1,144 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "handball-statistik",
+  "version": "1",
+  "name": "Handball Statistik",
+  "description": "Statistik-Tabelle beider Teams, für Halbzeit und Spielende",
+  "main": "statistik.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "actionDurations": [
+    {
+      "type": "playAction",
+      "duration": 300
+    },
+    {
+      "type": "updateAction",
+      "duration": 0
+    },
+    {
+      "type": "stopAction",
+      "duration": 300
+    }
+  ],
+  "renderRequirements": [
+    {
+      "resolution": {
+        "width": {
+          "exact": 1920
+        },
+        "height": {
+          "exact": 1080
+        }
+      }
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "home": {
+        "type": "object",
+        "title": "Heim",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": "Team"
+          },
+          "code": {
+            "type": "string",
+            "title": "Kürzel",
+            "default": "TEA"
+          },
+          "color": {
+            "type": "string",
+            "title": "Trikotfarbe",
+            "gddType": "color-rrggbb",
+            "pattern": "^#[0-9a-f]{6}$",
+            "default": "#555555"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo (URL)",
+            "default": ""
+          },
+          "score": {
+            "type": "integer",
+            "title": "Tore",
+            "default": 0
+          }
+        }
+      },
+      "away": {
+        "type": "object",
+        "title": "Gast",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": "Team"
+          },
+          "code": {
+            "type": "string",
+            "title": "Kürzel",
+            "default": "TEA"
+          },
+          "color": {
+            "type": "string",
+            "title": "Trikotfarbe",
+            "gddType": "color-rrggbb",
+            "pattern": "^#[0-9a-f]{6}$",
+            "default": "#555555"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo (URL)",
+            "default": ""
+          },
+          "score": {
+            "type": "integer",
+            "title": "Tore",
+            "default": 0
+          }
+        }
+      },
+      "tag": {
+        "type": "string",
+        "title": "Zeile über dem Spielstand",
+        "default": "Ende 1. Halbzeit"
+      },
+      "title": {
+        "type": "string",
+        "title": "Titel",
+        "default": "Statistik"
+      },
+      "rows": {
+        "type": "array",
+        "title": "Zeilen",
+        "items": {
+          "type": "object",
+          "title": "Zeile",
+          "properties": {
+            "home": {
+              "type": "string",
+              "title": "Heim",
+              "default": ""
+            },
+            "label": {
+              "type": "string",
+              "title": "Bezeichnung",
+              "default": ""
+            },
+            "away": {
+              "type": "string",
+              "title": "Gast",
+              "default": ""
+            }
+          }
+        },
+        "default": []
+      }
+    }
+  }
+}

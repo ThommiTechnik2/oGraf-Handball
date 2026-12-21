@@ -1,0 +1,414 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "handball-scorebug",
+  "version": "1",
+  "name": "Handball Scorebug",
+  "description": "Spielstand und Uhr mit Einblendungen, Time-out, Zeitstrafen und Pause",
+  "main": "scorebug.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "actionDurations": [
+    {
+      "type": "playAction",
+      "duration": 250
+    },
+    {
+      "type": "updateAction",
+      "duration": 280
+    },
+    {
+      "type": "stopAction",
+      "duration": 250
+    }
+  ],
+  "renderRequirements": [
+    {
+      "resolution": {
+        "width": {
+          "exact": 1920
+        },
+        "height": {
+          "exact": 1080
+        }
+      }
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "home": {
+        "type": "object",
+        "title": "Heim",
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Kürzel",
+            "default": "HEIM"
+          },
+          "crest": {
+            "type": "string",
+            "title": "Text im Wappen (leer = Kürzel)",
+            "default": ""
+          },
+          "color": {
+            "type": "string",
+            "title": "Trikotfarbe",
+            "gddType": "color-rrggbb",
+            "pattern": "^#[0-9a-f]{6}$",
+            "default": "#555555"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo (URL)",
+            "default": ""
+          },
+          "score": {
+            "type": "integer",
+            "title": "Tore",
+            "default": 0
+          }
+        }
+      },
+      "away": {
+        "type": "object",
+        "title": "Gast",
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Kürzel",
+            "default": "GAST"
+          },
+          "crest": {
+            "type": "string",
+            "title": "Text im Wappen (leer = Kürzel)",
+            "default": ""
+          },
+          "color": {
+            "type": "string",
+            "title": "Trikotfarbe",
+            "gddType": "color-rrggbb",
+            "pattern": "^#[0-9a-f]{6}$",
+            "default": "#555555"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo (URL)",
+            "default": ""
+          },
+          "score": {
+            "type": "integer",
+            "title": "Tore",
+            "default": 0
+          }
+        }
+      },
+      "clock": {
+        "type": "object",
+        "title": "Uhr",
+        "properties": {
+          "ms": {
+            "type": "integer",
+            "title": "Spielzeit (ms)",
+            "default": 0
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Läuft",
+            "default": false
+          },
+          "at": {
+            "type": "integer",
+            "title": "Zeitpunkt, zu dem die Spielzeit galt (Unix-Zeit, ms)",
+            "default": 0
+          },
+          "endMs": {
+            "type": "integer",
+            "title": "Ende des Abschnitts (ms)",
+            "default": 1800000
+          }
+        }
+      },
+      "clockText": {
+        "type": "string",
+        "title": "Text statt Uhr",
+        "default": ""
+      },
+      "headers": {
+        "type": "array",
+        "title": "Kopfzeile, wechselt alle 30 s",
+        "items": {
+          "type": "string",
+          "title": "Text",
+          "default": ""
+        },
+        "default": []
+      },
+      "venue": {
+        "type": "string",
+        "title": "Spielort unter dem Spielstand",
+        "default": ""
+      },
+      "goal": {
+        "type": "object",
+        "title": "Tor-Zeile",
+        "properties": {
+          "visible": {
+            "type": "boolean",
+            "title": "Sichtbar",
+            "default": false
+          },
+          "nr": {
+            "type": "string",
+            "title": "Nummer",
+            "default": ""
+          },
+          "first": {
+            "type": "string",
+            "title": "Vorname",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "count": {
+            "type": "integer",
+            "title": "Tore im Spiel",
+            "default": 1
+          },
+          "sevenm": {
+            "type": "boolean",
+            "title": "7-Meter",
+            "default": false
+          }
+        }
+      },
+      "card": {
+        "type": "object",
+        "title": "Karten-Zeile",
+        "properties": {
+          "visible": {
+            "type": "boolean",
+            "title": "Sichtbar",
+            "default": false
+          },
+          "nr": {
+            "type": "string",
+            "title": "Nummer",
+            "default": ""
+          },
+          "first": {
+            "type": "string",
+            "title": "Vorname",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "color": {
+            "type": "string",
+            "title": "Karte",
+            "enum": [
+              "yellow",
+              "red"
+            ],
+            "default": "yellow"
+          }
+        }
+      },
+      "sevenm": {
+        "type": "object",
+        "title": "7-Meter-Zeile",
+        "properties": {
+          "visible": {
+            "type": "boolean",
+            "title": "Sichtbar",
+            "default": false
+          },
+          "nr": {
+            "type": "string",
+            "title": "Nummer (leer = Team)",
+            "default": ""
+          },
+          "first": {
+            "type": "string",
+            "title": "Vorname",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "made": {
+            "type": "boolean",
+            "title": "Verwandelt",
+            "default": false
+          }
+        }
+      },
+      "strip": {
+        "type": "object",
+        "title": "Streifen",
+        "properties": {
+          "visible": {
+            "type": "boolean",
+            "title": "Sichtbar",
+            "default": false
+          },
+          "home": {
+            "type": "string",
+            "title": "Heim",
+            "default": ""
+          },
+          "label": {
+            "type": "string",
+            "title": "Bezeichnung",
+            "default": ""
+          },
+          "away": {
+            "type": "string",
+            "title": "Gast",
+            "default": ""
+          }
+        }
+      },
+      "timeout": {
+        "type": "object",
+        "title": "Time-out",
+        "properties": {
+          "visible": {
+            "type": "boolean",
+            "title": "Sichtbar",
+            "default": false
+          },
+          "team": {
+            "type": "string",
+            "title": "Team",
+            "enum": [
+              "H",
+              "A"
+            ],
+            "default": "H"
+          },
+          "startedAt": {
+            "type": "integer",
+            "title": "Beginn (Unix-Zeit, ms)",
+            "default": 0
+          },
+          "rows": {
+            "type": "array",
+            "title": "Statistik (leer = nur Pille)",
+            "items": {
+              "type": "object",
+              "title": "Zeile",
+              "properties": {
+                "home": {
+                  "type": "string",
+                  "title": "Heim",
+                  "default": ""
+                },
+                "label": {
+                  "type": "string",
+                  "title": "Bezeichnung",
+                  "default": ""
+                },
+                "away": {
+                  "type": "string",
+                  "title": "Gast",
+                  "default": ""
+                }
+              }
+            },
+            "default": []
+          }
+        }
+      },
+      "suspensions": {
+        "type": "array",
+        "title": "Zeitstrafen",
+        "items": {
+          "type": "object",
+          "title": "Zeitstrafe",
+          "properties": {
+            "team": {
+              "type": "string",
+              "title": "Team",
+              "enum": [
+                "H",
+                "A"
+              ],
+              "default": "H"
+            },
+            "nr": {
+              "type": "string",
+              "title": "Nummer",
+              "default": ""
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "default": ""
+            },
+            "remainingMs": {
+              "type": "integer",
+              "title": "Restzeit (ms)",
+              "default": 0
+            }
+          }
+        },
+        "default": []
+      },
+      "emptyGoal": {
+        "type": "object",
+        "title": "Leeres Tor",
+        "properties": {
+          "home": {
+            "type": "boolean",
+            "title": "Heim",
+            "default": false
+          },
+          "away": {
+            "type": "boolean",
+            "title": "Gast",
+            "default": false
+          }
+        }
+      },
+      "passive": {
+        "type": "object",
+        "title": "Passives Spiel",
+        "properties": {
+          "visible": {
+            "type": "boolean",
+            "title": "Sichtbar",
+            "default": false
+          },
+          "team": {
+            "type": "string",
+            "title": "Team",
+            "enum": [
+              "H",
+              "A"
+            ],
+            "default": "H"
+          },
+          "passes": {
+            "type": "integer",
+            "title": "Pässe",
+            "default": 0
+          }
+        }
+      },
+      "breakEndsAt": {
+        "type": "integer",
+        "title": "Ende der Pause (Unix-Zeit, ms, 0 = keine)",
+        "default": 0
+      }
+    }
+  }
+}

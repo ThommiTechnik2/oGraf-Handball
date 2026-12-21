@@ -1,0 +1,128 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "handball-wechsel",
+  "version": "1",
+  "name": "Handball Wechsel",
+  "description": "Wechsel rechts unten, zuerst RAUS, dann REIN",
+  "main": "wechsel.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "actionDurations": [
+    {
+      "type": "playAction",
+      "duration": 250
+    },
+    {
+      "type": "updateAction",
+      "duration": 0
+    },
+    {
+      "type": "stopAction",
+      "duration": 250
+    }
+  ],
+  "renderRequirements": [
+    {
+      "resolution": {
+        "width": {
+          "exact": 1920
+        },
+        "height": {
+          "exact": 1080
+        }
+      }
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "team": {
+        "type": "object",
+        "title": "Team",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": "Team"
+          },
+          "code": {
+            "type": "string",
+            "title": "Kürzel",
+            "default": "TEA"
+          },
+          "color": {
+            "type": "string",
+            "title": "Trikotfarbe",
+            "gddType": "color-rrggbb",
+            "pattern": "^#[0-9a-f]{6}$",
+            "default": "#555555"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo (URL)",
+            "default": ""
+          }
+        }
+      },
+      "pairs": {
+        "type": "array",
+        "title": "Wechsel",
+        "items": {
+          "type": "object",
+          "title": "Paar",
+          "properties": {
+            "out": {
+              "type": "object",
+              "title": "Raus",
+              "properties": {
+                "nr": {
+                  "type": "string",
+                  "title": "Nummer",
+                  "default": ""
+                },
+                "name": {
+                  "type": "string",
+                  "title": "Name",
+                  "default": ""
+                }
+              }
+            },
+            "in": {
+              "type": "object",
+              "title": "Rein",
+              "properties": {
+                "nr": {
+                  "type": "string",
+                  "title": "Nummer",
+                  "default": ""
+                },
+                "name": {
+                  "type": "string",
+                  "title": "Name",
+                  "default": ""
+                }
+              }
+            }
+          }
+        },
+        "default": []
+      },
+      "run": {
+        "type": "integer",
+        "title": "Laufnummer (neuer Wert startet neu)",
+        "default": 0
+      },
+      "phaseMs": {
+        "type": "integer",
+        "title": "Zeit bis REIN (ms)",
+        "default": 2000
+      },
+      "raised": {
+        "type": "boolean",
+        "title": "Über den Social-Balken rücken",
+        "default": false
+      }
+    }
+  }
+}

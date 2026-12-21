@@ -1,0 +1,182 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "handball-torschuetzen",
+  "version": "1",
+  "name": "Handball Top-Torschützen",
+  "description": "Bis zu fünf Werferinnen/Werfer je Team",
+  "main": "torschuetzen.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "actionDurations": [
+    {
+      "type": "playAction",
+      "duration": 300
+    },
+    {
+      "type": "updateAction",
+      "duration": 0
+    },
+    {
+      "type": "stopAction",
+      "duration": 300
+    }
+  ],
+  "renderRequirements": [
+    {
+      "resolution": {
+        "width": {
+          "exact": 1920
+        },
+        "height": {
+          "exact": 1080
+        }
+      }
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "home": {
+        "type": "object",
+        "title": "Heim",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": "Team"
+          },
+          "code": {
+            "type": "string",
+            "title": "Kürzel",
+            "default": "TEA"
+          },
+          "color": {
+            "type": "string",
+            "title": "Trikotfarbe",
+            "gddType": "color-rrggbb",
+            "pattern": "^#[0-9a-f]{6}$",
+            "default": "#555555"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo (URL)",
+            "default": ""
+          },
+          "score": {
+            "type": "integer",
+            "title": "Tore",
+            "default": 0
+          }
+        }
+      },
+      "away": {
+        "type": "object",
+        "title": "Gast",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": "Team"
+          },
+          "code": {
+            "type": "string",
+            "title": "Kürzel",
+            "default": "TEA"
+          },
+          "color": {
+            "type": "string",
+            "title": "Trikotfarbe",
+            "gddType": "color-rrggbb",
+            "pattern": "^#[0-9a-f]{6}$",
+            "default": "#555555"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo (URL)",
+            "default": ""
+          },
+          "score": {
+            "type": "integer",
+            "title": "Tore",
+            "default": 0
+          }
+        }
+      },
+      "tag": {
+        "type": "string",
+        "title": "Zeile über dem Spielstand",
+        "default": "Ende 1. Halbzeit"
+      },
+      "title": {
+        "type": "string",
+        "title": "Titel",
+        "default": "Top-Torschützen"
+      },
+      "scorersHome": {
+        "type": "array",
+        "title": "Heim",
+        "maxItems": 5,
+        "items": {
+          "type": "object",
+          "title": "Person",
+          "properties": {
+            "nr": {
+              "type": "string",
+              "title": "Nummer",
+              "default": ""
+            },
+            "first": {
+              "type": "string",
+              "title": "Vorname",
+              "default": ""
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "default": ""
+            },
+            "goals": {
+              "type": "integer",
+              "title": "Tore",
+              "default": 0
+            }
+          }
+        },
+        "default": []
+      },
+      "scorersAway": {
+        "type": "array",
+        "title": "Gast",
+        "maxItems": 5,
+        "items": {
+          "type": "object",
+          "title": "Person",
+          "properties": {
+            "nr": {
+              "type": "string",
+              "title": "Nummer",
+              "default": ""
+            },
+            "first": {
+              "type": "string",
+              "title": "Vorname",
+              "default": ""
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "default": ""
+            },
+            "goals": {
+              "type": "integer",
+              "title": "Tore",
+              "default": 0
+            }
+          }
+        },
+        "default": []
+      }
+    }
+  }
+}

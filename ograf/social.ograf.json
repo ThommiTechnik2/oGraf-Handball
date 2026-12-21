@@ -1,0 +1,38 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "handball-social",
+  "version": "1",
+  "name": "Handball Social-Balken",
+  "description": "1 bis 2 Zeilen mit Icon, rechts unten",
+  "main": "social.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "actionDurations": [
+    { "type": "playAction", "duration": 250 },
+    { "type": "updateAction", "duration": 0 },
+    { "type": "stopAction", "duration": 250 }
+  ],
+  "renderRequirements": [
+    { "resolution": { "width": { "exact": 1920 }, "height": { "exact": 1080 } } }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "lines": {
+        "type": "array",
+        "title": "Zeilen (1 bis 2)",
+        "minItems": 1,
+        "maxItems": 2,
+        "items": {
+          "type": "object",
+          "properties": {
+            "text": { "type": "string", "title": "Text", "default": "www.example.com" },
+            "icon": { "type": "string", "title": "Icon", "description": "web, instagram, video, mail, hashtag oder Bildadresse", "default": "web" }
+          }
+        },
+        "default": [{ "text": "www.example.com", "icon": "web" }]
+      }
+    }
+  }
+}

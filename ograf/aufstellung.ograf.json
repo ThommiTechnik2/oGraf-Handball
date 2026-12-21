@@ -1,0 +1,111 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "handball-aufstellung",
+  "version": "1",
+  "name": "Handball Aufstellung",
+  "description": "Kader eines Teams in zwei Spalten mit Trainer/in",
+  "main": "aufstellung.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "actionDurations": [
+    {
+      "type": "playAction",
+      "duration": 300
+    },
+    {
+      "type": "updateAction",
+      "duration": 0
+    },
+    {
+      "type": "stopAction",
+      "duration": 300
+    }
+  ],
+  "renderRequirements": [
+    {
+      "resolution": {
+        "width": {
+          "exact": 1920
+        },
+        "height": {
+          "exact": 1080
+        }
+      }
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "team": {
+        "type": "object",
+        "title": "Team",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": "Team"
+          },
+          "code": {
+            "type": "string",
+            "title": "Kürzel",
+            "default": "TEA"
+          },
+          "color": {
+            "type": "string",
+            "title": "Trikotfarbe",
+            "gddType": "color-rrggbb",
+            "pattern": "^#[0-9a-f]{6}$",
+            "default": "#555555"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo (URL)",
+            "default": ""
+          }
+        }
+      },
+      "title": {
+        "type": "string",
+        "title": "Titel",
+        "default": "Aufstellung"
+      },
+      "players": {
+        "type": "array",
+        "title": "Kader",
+        "items": {
+          "type": "object",
+          "title": "Person",
+          "properties": {
+            "nr": {
+              "type": "string",
+              "title": "Nummer",
+              "default": ""
+            },
+            "first": {
+              "type": "string",
+              "title": "Vorname",
+              "default": ""
+            },
+            "last": {
+              "type": "string",
+              "title": "Name",
+              "default": ""
+            }
+          }
+        },
+        "default": []
+      },
+      "coachRole": {
+        "type": "string",
+        "title": "Funktion Trainer/in",
+        "default": "Trainer"
+      },
+      "coach": {
+        "type": "string",
+        "title": "Trainer/in",
+        "default": ""
+      }
+    }
+  }
+}
