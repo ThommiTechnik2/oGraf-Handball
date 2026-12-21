@@ -345,6 +345,12 @@ app.get("/api/show/:name{/:mode}", (req, res) => {
 });
 
 // Team-Time-out: Zähler geht beim Einblenden runter, reset setzt auf timeouts_je_team zurück
+// reset muss vor :team stehen, sonst wird "reset" als Teamname gelesen und löst ein Time-out für Heim aus
+app.get("/api/timeout/reset", (req, res) => {
+  const n = Number(data.match.timeouts_je_team || 3);
+  state.timeouts = { H: n, A: n };
+  ok(res, { timeouts: state.timeouts });
+});
 app.get("/api/timeout/:team{/:mode}", (req, res) => {
   const t = teamOf(req.params.team);
   const mode = req.params.mode || "toggle";
@@ -395,11 +401,6 @@ app.get("/api/goaltimeline/:half{/:mode}", (req, res) => {
   ok(res);
 });
 
-app.get("/api/timeout/reset", (req, res) => {
-  const n = Number(data.match.timeouts_je_team || 3);
-  state.timeouts = { H: n, A: n };
-  ok(res, { timeouts: state.timeouts });
-});
 
 // Bauchbinden: 1-4 Spalten, Breite dynamisch (Client). komm, komm2 (beide), experte, reporter, spieler, preset/<ID>
 function ltItem(kind, id) {
