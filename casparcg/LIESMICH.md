@@ -24,8 +24,8 @@ Beide Kanäle zeigen dieselbe Seite. Für einen anderen Inhalt die Adresse bei `
 1. Handball-Server: `PORT=3001 npm start`
 2. CasparCG mit dieser `casparcg.config` starten.
 
-Die Reihenfolge ist wichtig. War der Server zu spät dran oder wurde er neu gestartet, die Seite über AMCP
-(`nc 127.0.0.1 5250`) neu laden:
+Startet der Server später neu, verbindet sich die Seite von selbst wieder. Beim ersten Laden muss er aber laufen.
+War er zu spät dran, die Seite über AMCP (`nc 127.0.0.1 5250`) neu laden:
 
 ```
 PLAY 1-10 [HTML] http://127.0.0.1:3001/

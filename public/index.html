@@ -893,8 +893,15 @@
   }
 
   let lastState = null;
-  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-  ws.onmessage = (ev) => { lastState = JSON.parse(ev.data).state; render(lastState); };
+  // Verbindet sich nach einem Abbruch (z. B. Server-Neustart) jede Sekunde neu. Bis dahin bleibt das letzte Bild stehen,
+  // danach schickt der Server sofort den aktuellen Zustand.
+  function connect() {
+    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+    ws.onopen = () => { lastSlomoId = null; }; // die Slomo-Nummern beginnen nach einem Server-Neustart wieder bei 1
+    ws.onmessage = (ev) => { lastState = JSON.parse(ev.data).state; render(lastState); };
+    ws.onclose = () => setTimeout(connect, 1000);
+  }
+  connect();
 
   // Die Team-Time-out-Dauer läuft in Echtzeit weiter, auch wenn die Spieluhr pausiert ist
   // (während eines Timeouts kommt daher kein "tick" vom Server) – deshalb hier eigenständig nachführen.
