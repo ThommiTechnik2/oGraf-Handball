@@ -133,6 +133,13 @@
   </section>
 
   <section>
+    <h2>7-Meter-Werfen <span id="soStand"></span></h2>
+    <div class="row"><span class="lbl">Heim</span><button data-api="shootout/H/goal">Tor</button><button data-api="shootout/H/miss">Verfehlt</button><span class="lbl">Gast</span><button data-api="shootout/A/goal">Tor</button><button data-api="shootout/A/miss">Verfehlt</button></div>
+    <div class="row"><button data-api="show/shootout/toggle" data-key="shootout">Anzeige</button><button data-api="shootout/undo">Letzten Wurf zurück</button><button id="soReset">Zurücksetzen …</button></div>
+    <small>Für den Namen vor jedem Wurf den Spieler wählen, sonst erscheint keiner. Der Spielstand ändert sich nicht.</small>
+  </section>
+
+  <section>
     <h2>Uhr</h2>
     <div class="row"><button class="big" data-api="clock/start">Start</button><button class="big" data-api="clock/pause">Pause</button></div>
     <div class="row"><span class="lbl">Halbzeit</span><button data-api="clock/half/1">1. HZ (0:00)</button><button data-api="clock/half/2">2. HZ</button><button data-api="clock/half/3">Verl. 1. HZ</button><button data-api="clock/half/4">Verl. 2. HZ</button></div>
@@ -207,6 +214,7 @@ let S = null, offset = 0, built = "";
 const call = (p) => fetch("/api/" + p).then((r) => r.json()).then((j) => { if (!j.ok && j.error) flash(j.error); else if (j.hinweise && j.hinweise.length) flash("Grist: " + j.hinweise.join(" · "), 8000); }).catch(() => flash("Server nicht erreichbar"));
 function flash(t, ms = 2500) { const c = $("conn"); c.textContent = t; c.style.color = "#e63946"; setTimeout(() => { c.style.color = ""; c.textContent = "verbunden"; }, ms); }
 document.addEventListener("click", (e) => { const b = e.target.closest("button[data-api]"); if (b) call(b.dataset.api); });
+$("soReset").onclick = () => { if (confirm("Alle Würfe des 7-Meter-Werfens löschen?")) call("shootout/reset"); };
 $("newGame").onclick = async () => {
   if (!confirm("Neues Spiel? Spielstand, Uhr, Karten, Zeitstrafen und Statistiken werden gelöscht und alle Grafiken ausgeblendet.")) return;
   await call("game/new");
@@ -323,7 +331,7 @@ function render(st) {
     "ft-half": sh.fulltime && sh.fulltime.kind === "half", "ft-final": sh.fulltime && sh.fulltime.kind === "final",
     "ac-h": sh.attackchart && sh.attackchart.team === "H", "ac-a": sh.attackchart && sh.attackchart.team === "A",
     konter: sh.konter, paraden: sh.paraden, lastgoal: sh.lastgoal, timeoutStats: sh.timeoutStats,
-    halftimeStats: sh.halftimeStats, finalStats: sh.finalStats, topscorers: sh.topscorers, goalswindow: sh.goalswindow,
+    halftimeStats: sh.halftimeStats, finalStats: sh.finalStats, shootout: sh.shootout, topscorers: sh.topscorers, goalswindow: sh.goalswindow,
     gt1: sh.goaltimeline && sh.goaltimeline.half === 1, gt2: sh.goaltimeline && sh.goaltimeline.half === 2,
     "eg-h": sh.emptygoal && sh.emptygoal.H, "eg-a": sh.emptygoal && sh.emptygoal.A,
   };
@@ -333,6 +341,7 @@ function render(st) {
   if (sh.statkarte) active["stat-" + sh.statkarte.id] = true;
   document.querySelectorAll("button[data-key]").forEach((b) => b.classList.toggle("on", !!active[b.dataset.key]));
   $("score").textContent = st.score.H + " : " + st.score.A;
+  const so = st.shootout; $("soStand").textContent = so.throws.length ? `${so.H} : ${so.A}${so.winner ? " (entschieden)" : ""}` : "";
   $("toHn").textContent = "(" + st.timeouts.H + ")"; $("toAn").textContent = "(" + st.timeouts.A + ")";
   $("tabH").classList.toggle("on", st.select.team === "H"); $("tabA").classList.toggle("on", st.select.team === "A");
   const list = st.data.players.filter((p) => p.team === st.select.team);

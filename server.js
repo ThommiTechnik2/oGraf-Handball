@@ -89,8 +89,9 @@ const state = {
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
     emptygoal: { H: false, A: false },
     topscorers: false, goaltimeline: null, halftimeStats: false, attackchart: null, goalswindow: false,
-    finalStats: false,
+    finalStats: false, shootout: false,
   },
+  shootout: [], // 7-Meter-Werfen: { team, nr, name, made } in Wurf-Reihenfolge, zählt nicht zum Spielstand
   events: [], // Karten/Zeitstrafen/Wechsel (für Companion-Anzeige und Verlauf)
 };
 const NEUES_SPIEL = structuredClone(state); // Ausgangszustand für "Neues Spiel"
@@ -102,6 +103,7 @@ let cardTimer = null;
 let sevenmTimer = null;
 let subTimer = null;
 let slomoTimer = null;
+let picked = false; // Spieler seit dem letzten Wurf im 7-Meter-Werfen bewusst gewählt? Sonst bleibt der Wurf ohne Namen
 let slomoSeq = 1;
 const SCOREBUG_INTRO_MS = 6000; // Runde + Spielort so lange mit anzeigen, danach nur noch der kompakte Scorebug
 const GOAL_INSERT_MS = 4000; // Torschütze-Zeile so lange unter dem Scorebug einblenden
@@ -212,6 +214,7 @@ function publicState() {
     hashtag: state.hashtag,
     show: state.show,
     pendingOut: typeof pendingOut !== "undefined" && pendingOut ? fmt(pendingOut.p) : null,
+    shootout: { throws: state.shootout, ...shootoutStand() },
     events: state.events.slice(-20),
     data,
   };
@@ -391,6 +394,7 @@ app.get("/api/select/step/:delta", (req, res) => {
   if (!Number.isFinite(d)) return bad(res, "delta ungültig");
   state.select.index += d;
   selected();
+  picked = true;
   ok(res);
 });
 app.get("/api/select/nr/:team/:nr", (req, res) => {
@@ -398,6 +402,7 @@ app.get("/api/select/nr/:team/:nr", (req, res) => {
   const idx = roster(t).findIndex((p) => p.nr === Number(req.params.nr));
   if (idx < 0) return bad(res, "Spieler nicht gefunden");
   state.select = { team: t, index: idx };
+  picked = true;
   ok(res);
 });
 
@@ -406,7 +411,7 @@ const TOGGLES = {
   scorebug: "scorebug", "lineup-h": "lineupH", "lineup-a": "lineupA", referees: "referees",
   konter: "konter", "last-goal": "lastgoal", paraden: "paraden", "timeout-stats": "timeoutStats",
   "top-scorers": "topscorers", "halftime-stats": "halftimeStats",
-  "goals-window": "goalswindow", "final-stats": "finalStats",
+  "goals-window": "goalswindow", "final-stats": "finalStats", shootout: "shootout",
 };
 app.get("/api/show/:name{/:mode}", (req, res) => {
   const key = TOGGLES[req.params.name];
@@ -528,6 +533,39 @@ app.get("/api/player{/:mode}", (req, res) => {
   if (mode === "off" || (mode === "toggle" && state.show.player)) state.show.player = null;
   else if (p) state.show.player = { ...p, teamName: state.select.team === "H" ? data.match.team_home : data.match.team_away };
   else return bad(res, "kein Spieler gewählt");
+  ok(res);
+});
+
+// 7-Meter-Werfen: 5 Würfe je Team, danach paarweise, bis nach gleich vielen Würfen eines führt
+function shootoutStand() {
+  const n = { H: 0, A: 0 }, tore = { H: 0, A: 0 };
+  for (const w of state.shootout) { n[w.team]++; if (w.made) tore[w.team]++; }
+  const rest = (t) => Math.max(0, Math.max(5, n.H, n.A) - n[t]); // Würfe, die dem Team noch bleiben
+  const winner = tore.H > tore.A + rest("A") ? "H" : tore.A > tore.H + rest("H") ? "A" : null;
+  return { H: tore.H, A: tore.A, thrown: n, winner };
+}
+app.get("/api/shootout/undo", (req, res) => {
+  const w = state.shootout.pop();
+  if (!w) return bad(res, "noch kein Wurf");
+  state.select = { team: w.team, index: 0 };
+  picked = false;
+  ok(res);
+});
+app.get("/api/shootout/reset", (req, res) => { state.shootout = []; state.show.shootout = false; picked = false; ok(res); });
+app.get("/api/shootout/:team/:result", (req, res) => {
+  const t = teamOf(req.params.team), other = t === "H" ? "A" : "H", { thrown, winner } = shootoutStand();
+  if (!["goal", "miss"].includes(req.params.result)) return bad(res, "Ergebnis muss goal oder miss sein");
+  if (winner) return bad(res, "7-Meter-Werfen ist entschieden");
+  const first = state.shootout[0], last = state.shootout[state.shootout.length - 1];
+  // Runde 1-5: feste Reihenfolge. Danach darf das beginnende Team wechseln, nur ein Doppeldruck wird abgefangen.
+  const gleich = thrown.H === thrown.A;
+  if (thrown[t] > thrown[other] || (gleich && first && thrown.H < 5 && first.team !== t) || (gleich && last && last.team === t && nowMs() - last.at < 3000))
+    return bad(res, "Das andere Team ist an der Reihe");
+  const p = picked && state.select.team === t ? selected() : null;
+  state.shootout.push({ team: t, nr: p ? p.nr : null, name: p ? p.last : "", made: req.params.result === "goal", at: nowMs() });
+  state.show.shootout = true;
+  state.select = { team: other, index: 0 }; // gleich die Spieler des nächsten Teams zeigen
+  picked = false;
   ok(res);
 });
 
@@ -677,7 +715,7 @@ app.get("/api/hide-all", (req, res) => {
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
     emptygoal: { H: false, A: false },
     topscorers: false, goaltimeline: null, halftimeStats: false, attackchart: null, goalswindow: false,
-    finalStats: false,
+    finalStats: false, shootout: false,
   });
   ok(res);
 });
@@ -688,6 +726,7 @@ app.get("/api/game/new", (req, res) => {
   const n = Number(data.match.timeouts_je_team || 3);
   Object.assign(state, structuredClone(NEUES_SPIEL), { hashtag: state.hashtag, timeouts: { H: n, A: n } });
   pendingOut = null;
+  picked = false;
   introPending = true;
   ok(res);
 });

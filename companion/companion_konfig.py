@@ -18,7 +18,7 @@ F = {
     "weg": 0x4A4A4A, "nav": 0x3A3F47, "navaktiv": 0x8A5A12, "gelb": 0xB89600, "alarm": 0x6B2430,
     "onair": 0xD0213C, "gewaehlt": 0x1FA0C8, "leer": 0x000000,
 }
-SPIEL, HEIM, GAST, BINDEN, GRAFIK, ABLAUF, STATISTIK, SPIELERGRAFIK = range(1, 9)
+SPIEL, HEIM, GAST, BINDEN, GRAFIK, ABLAUF, STATISTIK, SPIELERGRAFIK, WERFEN = range(1, 10)
 NICHTS = "/api/select/label"  # harmloser Aufruf für Tasten ohne Inhalt
 
 
@@ -215,9 +215,9 @@ def seite_spieler(t):
     ])
 
 
-def seite_spielergrafik():
-    """Eine Seite für beide Teams: zeigt die Spieler des gerade gewählten Teams"""
-    team, label, raus = j("select.team"), j("select.label"), j("pendingOut")
+def gewaehltes_team():
+    """Spieler-Tasten für das gerade gewählte Team, i = Position in der Aufstellung"""
+    team, raus = j("select.team"), j("pendingOut")
 
     def feld(name, i):
         pfad = verbinde("'$.data.players[?(@.team==\"'", team, f"'\")].{name}'")
@@ -231,6 +231,14 @@ def seite_spielergrafik():
             farbe_wenn(f"bool({last}) && {team} == 'H'", "heim"), farbe_wenn(f"bool({last}) && {team} == 'A'", "gast"),
             farbe_wenn(f"bool({last}) && {raus} == {verbinde(nr, repr(' '), last)}", "alarm"),
             farbe_wenn(f"bool({last}) && {j('select.index')} == {i}", "gewaehlt")], ausdruck=True)
+
+    return spieler
+
+
+def seite_spielergrafik():
+    """Eine Seite für beide Teams: zeigt die Spieler des gerade gewählten Teams"""
+    team, label, raus = j("select.team"), j("select.label"), j("pendingOut")
+    spieler = gewaehltes_team()
 
     def wahl(text, bedingung, ja, nein, farbe, rueckmeldung):
         """Taste mit zwei möglichen Aufrufen, je nach Zustand"""
@@ -256,6 +264,26 @@ def seite_spielergrafik():
          api(t_ausdruck("7M\\nVERFEHLT\\n" + GEWAEHLT), "sevenm/miss", "befehl", zeigt("sevenm"), ausdruck=True),
          taste(t_ausdruck("TEAM ▶\\n" + anderes), [get("/api/select/toggle-team")], "heim",
                [farbe_wenn(f"{team} == 'H'", "gast")], ausdruck=True)],
+    ])
+
+
+def seite_werfen():
+    """7-Meter-Werfen: Spieler wählen (für den Namen), dann Ergebnis. Danach ist von selbst das andere Team dran."""
+    spieler = gewaehltes_team()
+
+    def wurf(t, text, ergebnis):
+        stand = "\\n${" + j(f"shootout.{t}") + "}"
+        return api(t_ausdruck("${" + kurz(t) + "}\\n" + text + stand), f"shootout/{t}/{ergebnis}",
+                   "gruen" if ergebnis == "goal" else "alarm", ausdruck=True)
+
+    return baue_seite(WERFEN, "HB 7-Meter-Werfen", [
+        [spieler(i) for i in range(8)],
+        [spieler(i) for i in range(8, 16)],
+        [wurf("H", "TOR", "goal"), wurf("H", "VERFEHLT", "miss"), wurf("A", "TOR", "goal"), wurf("A", "VERFEHLT", "miss"),
+         api("LETZTER\\nWURF\\nZURÜCK", "shootout/undo", "weg"), api("ANZEIGE", "show/shootout/toggle", an=zeigt("shootout")),
+         api("WÜRFE\\nLÖSCHEN\\n(halten)", "shootout/reset", "weg", halten=1000),
+         taste(t_ausdruck("TEAM ▶\\n${" + f"{j('select.team')} == 'H' ? {kurz('A')} : {kurz('H')}" + "}"),
+               [get("/api/select/toggle-team")], "heim", [farbe_wenn(f"{j('select.team')} == 'H'", "gast")], ausdruck=True)],
     ])
 
 
@@ -334,7 +362,8 @@ def seite_ablauf():
         # löscht Spielstand, Uhr und Statistik, deshalb lange halten und abseits der übrigen Tasten
         [api("NEUES\\nSPIEL\\n(2 s halten)", "game/new", "alarm", halten=2000), None,
          api("VERL.\\n1. HZ\\n(halten)", "clock/half/3", "weg", f"{j('clock.half')} == 3", halten=1000),
-         api("VERL.\\n2. HZ\\n(halten)", "clock/half/4", "weg", f"{j('clock.half')} == 4", halten=1000)],
+         api("VERL.\\n2. HZ\\n(halten)", "clock/half/4", "weg", f"{j('clock.half')} == 4", halten=1000), None,
+         taste("7-METER-\\nWERFEN ▶", [seite(WERFEN)], "navaktiv")],
     ])
 
 
@@ -375,7 +404,7 @@ def erzeugen(url):
         return get("/api/state", variable="hb_state", als_text=False)
 
     seiten = [seite_spiel(), seite_spieler("H"), seite_spieler("A"), seite_binden(), seite_grafik(), seite_ablauf(),
-              seite_statistik(), seite_spielergrafik()]
+              seite_statistik(), seite_spielergrafik(), seite_werfen()]
     return {
         "version": 12, "type": "full", "companionBuild": "5.1.3+10036-stable-93ea3fa61c",
         "pages": {str(i + 1): s for i, s in enumerate(seiten)},

@@ -28,7 +28,7 @@ Ohne `PORT` startet der Server auf 3000. Dieser Port ist hier durch die oGraf-Re
 
 ## Grafiken
 
-- **Spielstand:** Scorebug mit Uhr, Torschütze, Karten, Zeitstrafen, 7-Meter, Timeout mit Statistik, leeres Tor, Konter, Paraden, Zeit seit letztem Tor
+- **Spielstand:** Scorebug mit Uhr, Torschütze, Karten, Zeitstrafen, 7-Meter, 7-Meter-Werfen, Timeout mit Statistik, leeres Tor, Konter, Paraden, Zeit seit letztem Tor
 - **Spieler:** Aufstellung, Vorstellung, Wechsel, Statistikkarten
 - **Bauchbinden:** Spieler, Kommentator, Experte, Reporter, Schiedsrichter, freie Einträge aus Grist
 - **Vollbild:** Halbzeit- und Endstand, Halbzeit- und Endstatistik, Top-Torschützen, Tor-Verteilung, Angriffsauswertung
@@ -58,7 +58,9 @@ Der Spielstand wird laufend in `state/` gesichert und nach einem Neustart wieder
 
 Anders als im Fußball-Projekt gibt es keine Nachspielzeit-Anzeige – die Handball-Uhr stoppt bei jedem Pfiff (Pause-Taste), statt am Ende Zusatzzeit zu addieren. Bei 30:00 und 60:00 (Länge aus `halbzeit_min` in Grist) bleibt sie von selbst stehen.
 
-**Verlängerung:** Nach 60:00 „Verl. 1. HZ“ drücken, die Uhr läuft von 60:00 bis 65:00, danach „Verl. 2. HZ“ bis 70:00 (Länge aus `verlaengerung_min`, Standard 5). Bei Pokalspielen in Grist **K.-o.-Spiel** anhaken, dann erscheint bei Unentschieden nicht von selbst der Endstand. Eine zweite Verlängerung und das 7-Meter-Werfen gibt es noch nicht, die Tor-Verteilung zeigt nur die reguläre Spielzeit.
+**Verlängerung:** Nach 60:00 „Verl. 1. HZ“ drücken, die Uhr läuft von 60:00 bis 65:00, danach „Verl. 2. HZ“ bis 70:00 (Länge aus `verlaengerung_min`, Standard 5). Bei Pokalspielen in Grist **K.-o.-Spiel** anhaken, dann erscheint bei Unentschieden nicht von selbst der Endstand. Eine zweite Verlängerung gibt es noch nicht, die Tor-Verteilung zeigt nur die reguläre Spielzeit.
+
+**7-Meter-Werfen:** Spieler wählen, dann „Tor“ oder „Verfehlt“ beim jeweiligen Team. Fünf Würfe je Team, danach paarweise bis zur Entscheidung, die der Server selbst erkennt. Der Spielstand bleibt unverändert, das Ergebnis steht auf den Vollbild-Karten zum Spielende dabei. Den Endstand blendet die Regie selbst ein.
 
 ## Lizenz
 

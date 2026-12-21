@@ -34,6 +34,7 @@ Die unterste Reihe ist auf jeder Seite gleich: Seitenwechsel und ALLES AUS (0,6 
 | 6 | Ablauf | Halbzeit und Spielende von links nach rechts; jede Taste blendet die vorherige Grafik aus; NEUES SPIEL (2 s halten) setzt alles auf Anfang; Verlängerung 1. / 2. HZ setzen (1 s halten) |
 | 7 | Statistik | Konter, Paraden, Pässe zählen und zeigen; letzte Zeitstrafe löschen |
 | 8 | Spieler-Grafik | Spieler des gewählten Teams; Vorstellung, Wechsel, 7-Meter verfehlt. Erreichbar über SPIELER-GRAFIK ▶ auf Seite 2 und 3 |
+| 9 | 7-Meter-Werfen | Spieler des gewählten Teams; Tor / Verfehlt je Team, letzten Wurf zurück, Anzeige. Erreichbar über 7-METER-WERFEN ▶ auf Seite 6 |
 
 Farben: hellrot = auf Sendung, blau = Heim, violett = Gast, türkis = gewählter Spieler, braun = aktuelle Seite.
 
@@ -44,6 +45,9 @@ KORREKTUR +1 auf der Seite Spiel ändert nur die Zahl, ohne Namen und ohne Stati
 
 **Wechsel (Seite 8):** Spieler → WECHSEL RAUS (Spieler wird dunkelrot) → Einwechsler → WECHSEL REIN.
 REIN ist erst grün und wirksam, wenn ein anderer Spieler gewählt ist. Die Grafik geht nach 8 Sekunden von selbst weg.
+
+**7-Meter-Werfen (Seite 9):** Spieler → TOR oder VERFEHLT. Danach erscheinen von selbst die Spieler des anderen Teams.
+Ohne gewählten Spieler zählt der Wurf auch, aber ohne Namen.
 
 ## Technik
 

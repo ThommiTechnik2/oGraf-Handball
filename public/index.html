@@ -143,6 +143,22 @@
   .social-line svg { fill: none; stroke: #22d3ee; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   /* ---------------------------------------------------------- Wechsel: Karte rechts unten, rückt über den Social-Balken */
+  /* ---------------------------------------------------------- 7-Meter-Werfen: Karte über dem Spielstand */
+  .shootout { position: absolute; left: 50%; bottom: 164px; min-width: 620px; border-radius: 14px; overflow: hidden; background: #15161c; opacity: 0; transform: translate(-50%, 16px); transition: opacity .3s ease, transform .3s ease; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+  .shootout.show { opacity: 1; transform: translate(-50%, 0); }
+  .so-head { background: var(--grad); color: #fff; display: flex; justify-content: space-between; font-size: 16px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 8px 24px; }
+  .so-row { display: flex; align-items: center; gap: 16px; padding: 10px 24px; color: #fff; }
+  .so-row + .so-row { border-top: 1px solid rgba(255,255,255,.1); }
+  .so-row .flag { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; border: 2px solid #fff; overflow: hidden; }
+  .so-code { width: 76px; font-size: 26px; font-weight: 900; }
+  .so-dots { display: flex; gap: 10px; }
+  .so-dot { width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900; line-height: 1; }
+  .so-dot.made { background: #2e9e5b; border-color: #2e9e5b; }
+  .so-dot.miss { background: #d0213c; border-color: #d0213c; }
+  .so-name { flex: 1; font-size: 18px; color: #c9ccd4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+  .so-goals { min-width: 40px; margin-left: auto; text-align: right; font-size: 36px; font-weight: 900; }
+  .so-row.lost { opacity: .5; }
+
   .subcard { position: absolute; right: 64px; bottom: 90px; min-width: 380px; border-radius: 12px; overflow: hidden; opacity: 0; transform: translateX(24px); transition: opacity .25s ease, transform .25s ease, bottom .25s ease; box-shadow: 0 10px 34px rgba(0,0,0,.4); }
   .subcard.show { opacity: 1; transform: translateX(0); }
   .subcard.raised { bottom: 204px; }
@@ -430,6 +446,12 @@
     <div class="bc-body" id="resBody"></div>
   </div>
 
+  <div id="shootoutCard" class="shootout">
+    <div class="so-head"><span>7-Meter-Werfen</span><span id="soRound"></span></div>
+    <div class="so-row" id="soH"></div>
+    <div class="so-row" id="soA"></div>
+  </div>
+
   <div id="subcard" class="subcard">
     <div class="sub-head"><span class="flag" id="subFlag"></span><span id="subTeam"></span><span class="sub-tag">Wechsel</span></div>
     <div class="sub-body" id="subBody"></div>
@@ -503,7 +525,7 @@
     const matchFinished = show.fulltime && show.fulltime.kind === "final";
     if (halftimeBreak) el("time").textContent = "HALBZEIT";
     else if (matchFinished) el("time").textContent = "SPIELENDE";
-    else el("time").textContent = fmtClock(clock.ms);
+    else el("time").textContent = fmtClock(liveMs(clock));
 
     el("scorebug").classList.toggle("show", !!show.scorebug);
 
@@ -558,6 +580,7 @@
     renderSocial(state);
     renderSub(state);
     renderPlayer(state);
+    renderShootout(state);
     renderSlomo(state);
   }
 
@@ -641,10 +664,11 @@
 
   // Zeitstrafen: rote Pillen mit Rückennummer/Name + Restzeit, stapeln sich bei mehreren aktiven Strafen desselben Teams
   function renderSuspensions(state) {
+    const since = liveMs(state.clock) - state.clock.ms; // seit der letzten Nachricht vergangene Spielzeit
     const left = el("suspLeft"), right = el("suspRight");
     const byTeam = { H: [], A: [] };
     (state.suspensions || []).forEach((s) => byTeam[s.team].push(s));
-    const pill = (s) => `<div class="susp-pill">${s.nr ?? "–"} ${(s.name || "").toUpperCase()} · ${fmtClock(s.remainingMs)}</div>`;
+    const pill = (s) => `<div class="susp-pill">${s.nr ?? "–"} ${(s.name || "").toUpperCase()} · ${fmtClock(Math.max(0, s.remainingMs - since))}</div>`;
     left.innerHTML = byTeam.H.map(pill).join("");
     right.innerHTML = byTeam.A.map(pill).join("");
   }
@@ -710,7 +734,8 @@
     setCrest(el(prefix + "FlagA"), m.kurz_away || "A", d.away_color, d.logo_away);
     el(prefix + "Score").textContent = `${score.H}-${score.A}`;
     const tagEl = document.getElementById(prefix + "Tag");
-    if (tagEl && tagLabel) tagEl.textContent = tagLabel;
+    const so = state.shootout; // entschieden im 7-Meter-Werfen: Ergebnis zum Endstand dazuschreiben
+    if (tagEl && tagLabel) tagEl.textContent = tagLabel + (tagLabel === "Spielende" && so.winner ? ` · 7-Meter ${so.H}:${so.A}` : "");
   }
 
   // Halbzeit-Statistik: Vollbild-Tabelle, von Hand gepflegte Zeilen + automatisch mitgezählte Konter/Paraden
@@ -916,6 +941,24 @@
 
   // Spieler-Vorstellung: Foto (Pfad in data/ oder URL) und Saisonwerte nur, wenn sie in Grist stehen
   const POSITIONS = { TW: "Tor", GK: "Tor", RL: "Rückraum links", LB: "Rückraum links", RM: "Rückraum Mitte", CB: "Rückraum Mitte", RR: "Rückraum rechts", RB: "Rückraum rechts", LA: "Linksaußen", LW: "Linksaußen", RA: "Rechtsaußen", RW: "Rechtsaußen", KM: "Kreis", PV: "Kreis" };
+  // 7-Meter-Werfen: die letzten fünf Runden als Punkte, dazu der Name des letzten Wurfs je Team
+  function renderShootout(state) {
+    const { show, data, shootout: so } = state;
+    el("shootoutCard").classList.toggle("show", !!show.shootout);
+    if (!show.shootout) return;
+    const m = data.match || {}, d = data.design || {};
+    const rounds = Math.max(so.thrown.H, so.thrown.A), from = Math.max(0, rounds - 5);
+    el("soRound").textContent = so.winner ? "Entschieden" : rounds > 5 ? `Runde ${rounds}` : "";
+    for (const t of ["H", "A"]) {
+      const list = so.throws.filter((w) => w.team === t), last = list[list.length - 1], home = t === "H";
+      const dots = [0, 1, 2, 3, 4].map((i) => { const w = list[from + i]; return `<span class="so-dot ${w ? (w.made ? "made" : "miss") : ""}">${w && !w.made ? "×" : ""}</span>`; }).join("");
+      const code = (home ? m.kurz_home : m.kurz_away) || t, row = el("so" + t);
+      row.classList.toggle("lost", !!so.winner && so.winner !== t);
+      row.innerHTML = `<span class="flag"></span><span class="so-code">${esc(code)}</span><span class="so-dots">${dots}</span><span class="so-name">${last && last.name ? esc(`${last.nr ?? ""} ${last.name}`.trim()) : ""}</span><span class="so-goals">${so[t]}</span>`;
+      setCrest(row.querySelector(".flag"), code, home ? d.home_color : d.away_color, home ? d.logo_home : d.logo_away);
+    }
+  }
+
   function renderPlayer(state) {
     const { show, data } = state;
     const p = show.player;
@@ -1020,16 +1063,34 @@
     el("luCoach").innerHTML = coach ? coach.name.replace(/(\S+)$/, "<b>$1</b>") : "";
   }
 
+  // Spieluhr zwischen den Nachrichten selbst weiterzählen, damit sie genau auf die volle Sekunde umspringt.
+  // Taktgeber bleibt der Server: Aus den letzten Nachrichten zählt die mit der kürzesten Laufzeit, sonst könnte
+  // eine verspätete Nachricht die Uhr kurz zurückspringen lassen.
+  let offsets = [];
+  function syncClock(clock) { offsets = [...offsets.slice(-29), clock.serverTime - Date.now()]; }
+  function liveMs(clock) {
+    const elapsed = clock.running && offsets.length ? Math.max(0, Date.now() + Math.max(...offsets) - clock.serverTime) : 0;
+    return Math.min(clock.endMs, clock.ms + elapsed);
+  }
+
   let lastState = null;
   // Verbindet sich nach einem Abbruch (z. B. Server-Neustart) jede Sekunde neu. Bis dahin bleibt das letzte Bild stehen,
   // danach schickt der Server sofort den aktuellen Zustand.
   function connect() {
     const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
     ws.onopen = () => { lastSlomoId = null; }; // die Slomo-Nummern beginnen nach einem Server-Neustart wieder bei 1
-    ws.onmessage = (ev) => { lastState = JSON.parse(ev.data).state; render(lastState); };
+    ws.onmessage = (ev) => { lastState = JSON.parse(ev.data).state; syncClock(lastState.clock); render(lastState); };
     ws.onclose = () => setTimeout(connect, 1000);
   }
   connect();
+
+  let lastShown = "";
+  setInterval(() => {
+    if (!lastState || !lastState.clock.running || lastState.show.fulltime) return;
+    const shown = fmtClock(liveMs(lastState.clock));
+    if (shown !== lastShown) { lastShown = shown; el("time").textContent = shown; }
+    if (lastState.suspensions.length) renderSuspensions(lastState);
+  }, 50);
 
   // Die Team-Time-out-Dauer läuft in Echtzeit weiter, auch wenn die Spieluhr pausiert ist
   // (während eines Timeouts kommt daher kein "tick" vom Server) – deshalb hier eigenständig nachführen.
