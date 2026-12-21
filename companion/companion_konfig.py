@@ -18,7 +18,7 @@ F = {
     "weg": 0x4A4A4A, "nav": 0x3A3F47, "navaktiv": 0x8A5A12, "gelb": 0xB89600, "alarm": 0x6B2430,
     "onair": 0xD0213C, "gewaehlt": 0x1FA0C8, "leer": 0x000000,
 }
-SPIEL, HEIM, GAST, BINDEN, GRAFIK, ABLAUF, STATISTIK = range(1, 8)
+SPIEL, HEIM, GAST, BINDEN, GRAFIK, ABLAUF, STATISTIK, SPIELERGRAFIK = range(1, 9)
 NICHTS = "/api/select/label"  # harmloser Aufruf für Tasten ohne Inhalt
 
 
@@ -124,7 +124,10 @@ def nav(aktiv):
              ("GRAFIK", GRAFIK, "nav", []), ("ABLAUF", ABLAUF, "nav", []), ("STATISTIK", STATISTIK, "nav", [])]
     reihe = []
     for text, nr, farbe, extra in ziele:
-        if nr == aktiv:
+        if nr == aktiv and nr in (HEIM, GAST):
+            # auf den Spielerseiten führt die eigene Taste weiter, der gewählte Spieler bleibt gewählt
+            reihe.append(taste("SPIELER-\\nGRAFIK ▶", [seite(SPIELERGRAFIK)], "navaktiv"))
+        elif nr == aktiv:
             reihe.append(taste(f"● {text}", [], "navaktiv"))
         elif nr in (HEIM, GAST):
             k = kurz("H" if nr == HEIM else "A")
@@ -207,6 +210,50 @@ def seite_spieler(t):
          aktion("STAT-BINDE", "lowerthird/statistik", an=f"{j('show.lowerthird.key')} == "
                 + verbinde("'statistik'", j("select.team"), j("select.player.nr"))),
          team_taste(t, "{K} TOR\\nZURÜCK", f"goal/{t}/undo")],
+    ])
+
+
+def seite_spielergrafik():
+    """Eine Seite für beide Teams: zeigt die Spieler des gerade gewählten Teams"""
+    team, label, raus = j("select.team"), j("select.label"), j("pendingOut")
+
+    def feld(name, i):
+        pfad = verbinde("'$.data.players[?(@.team==\"'", team, f"'\")].{name}'")
+        return f"jsonpath($(custom:hb_state), {pfad})[{i}]"
+
+    def spieler(i):
+        nr, last = feld("nr", i), feld("last", i)
+        text = t_ausdruck("${" + last + " ? " + verbinde(nr + " ?? '–'", "'\\n'", last) + " : ''}")
+        url = t_ausdruck("${" + f"({nr} ?? '') !== '' ? {verbinde(repr('/api/select/nr/'), team, repr('/'), nr)} : '{NICHTS}'" + "}")
+        return taste(text, [get(url, True)], "leer", [
+            farbe_wenn(f"bool({last}) && {team} == 'H'", "heim"), farbe_wenn(f"bool({last}) && {team} == 'A'", "gast"),
+            farbe_wenn(f"bool({last}) && {raus} == {verbinde(nr, repr(' '), last)}", "alarm"),
+            farbe_wenn(f"bool({last}) && {j('select.index')} == {i}", "gewaehlt")], ausdruck=True)
+
+    def wahl(text, bedingung, ja, nein, farbe, rueckmeldung):
+        """Taste mit zwei möglichen Aufrufen, je nach Zustand"""
+        url = t_ausdruck("${" + f"{bedingung} ? '{ja}' : '{nein}'" + "}")
+        return taste(t_ausdruck(text), [get(url, True)], farbe, rueckmeldung, ausdruck=True)
+
+    vorgestellt = (f"{zeigt('player')} && {j('show.player.team')} == {team}"
+                   f" && {j('show.player.nr')} == {j('select.player.nr')}")
+    # REIN wirkt erst, wenn nach RAUS ein anderer Spieler gewählt ist
+    bereit = f"bool({raus}) && {raus} != {label}"
+    anderes = "${" + f"{team} == 'H' ? {kurz('A')} : {kurz('H')}" + "}"
+    return baue_seite(SPIELERGRAFIK, "HB Spieler-Grafik", [
+        [spieler(i) for i in range(8)],
+        [spieler(i) for i in range(8, 16)],
+        [wahl("VORSTEL-\\nLUNG\\n" + GEWAEHLT, vorgestellt, "/api/player/off", "/api/player/on", "befehl",
+              [farbe_wenn(vorgestellt, "onair")]),
+         api("VORSTEL-\\nLUNG AUS", "player/off", "weg", zeigt("player")),
+         api(t_ausdruck("WECHSEL\\nRAUS\\n${" + f"{raus} || {label} || '–'" + "}"), "sub/out", "befehl", ausdruck=True),
+         wahl("WECHSEL\\nREIN\\n${" + f"{bereit} ? {label} : '–'" + "}", bereit, "/api/sub/confirm", NICHTS, "weg",
+              [farbe_wenn(bereit, "gruen")]),
+         api("WECHSEL\\nABBRUCH", "sub/cancel", "weg"),
+         api("WECHSEL\\nAUS", "sub/hide", "weg", zeigt("sub")),
+         api(t_ausdruck("7M\\nVERFEHLT\\n" + GEWAEHLT), "sevenm/miss", "befehl", zeigt("sevenm"), ausdruck=True),
+         taste(t_ausdruck("TEAM ▶\\n" + anderes), [get("/api/select/toggle-team")], "heim",
+               [farbe_wenn(f"{team} == 'H'", "gast")], ausdruck=True)],
     ])
 
 
@@ -324,7 +371,7 @@ def erzeugen(url):
         return get("/api/state", variable="hb_state", als_text=False)
 
     seiten = [seite_spiel(), seite_spieler("H"), seite_spieler("A"), seite_binden(), seite_grafik(), seite_ablauf(),
-              seite_statistik()]
+              seite_statistik(), seite_spielergrafik()]
     return {
         "version": 12, "type": "full", "companionBuild": "5.1.3+10036-stable-93ea3fa61c",
         "pages": {str(i + 1): s for i, s in enumerate(seiten)},
