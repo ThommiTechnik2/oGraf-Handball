@@ -347,7 +347,7 @@ function render(st) {
 }
 function tick() {
   if (!S) return;
-  const c = S.clock, ms = c.ms + (c.running ? Date.now() + offset - c.serverTime : 0);
+  const c = S.clock, ms = Math.min(c.endMs, c.ms + (c.running ? Date.now() + offset - c.serverTime : 0));
   $("clock").textContent = mmss(ms) + (c.running ? " ▶" : " ❚❚");
   if (S.suspensions.length) render(S); // Zeitstrafen-Restzeit live mitzählen
 }

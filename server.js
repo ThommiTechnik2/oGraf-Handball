@@ -153,13 +153,16 @@ function loadState() {
   pendingOut = saved.pendingOut || null;
   console.log(`Spielstand wiederhergestellt: ${state.score.H}:${state.score.A}, Uhr ${state.clock.running ? "läuft" : "steht"}${age > KURZER_AUSFALL_MS ? ", Grafiken aus (Ausfall über 10 Minuten)" : ""}`);
 }
+// Ende der laufenden Halbzeit auf der Spieluhr (30:00 bzw. 60:00, Länge aus Spiel.halbzeit_min)
+const halfMs = () => Number(data.match.halbzeit_min || 30) * 60 * 1000;
+const clockEndMs = () => halfMs() * (state.clock.half === 2 ? 2 : 1);
 function clockMs() {
   const c = state.clock;
-  return c.baseMs + (c.running ? nowMs() - c.startedAt : 0);
+  return Math.min(clockEndMs(), c.baseMs + (c.running ? nowMs() - c.startedAt : 0));
 }
 function clockSnapshot() {
   const c = state.clock;
-  return { running: c.running, ms: clockMs(), half: c.half, serverTime: nowMs() };
+  return { running: c.running, ms: clockMs(), endMs: clockEndMs(), half: c.half, serverTime: nowMs() };
 }
 const roster = (team) => data.players.filter((p) => p.team === team);
 function selectable() {
@@ -172,7 +175,8 @@ function selected() {
   return l[state.select.index];
 }
 const fmt = (p) => (p ? `${p.nr ?? "–"} ${p.last}` : "-");
-const clockLabel = () => `${Math.floor(clockMs() / 60000) + 1}'`;
+// bei 30:00 / 60:00 noch Minute 30 / 60 (z. B. 7-Meter nach der Sirene), nicht 31 / 61
+const clockLabel = () => `${Math.floor(Math.min(clockMs(), clockEndMs() - 1) / 60000) + 1}'`;
 
 // abgelaufene Zeitstrafen nach 5 s "frei" wieder entfernen, Rest mit Restzeit versehen
 function suspensionsSnapshot() {
@@ -314,6 +318,9 @@ app.get("/api/sevenm/off", (req, res) => { clearTimeout(sevenmTimer); state.show
 
 // Uhr (2 x Halbzeit, Länge aus Spiel.halbzeit_min, Standard 30)
 app.get("/api/clock/start", (req, res) => {
+  if (!state.clock.running && clockMs() >= clockEndMs()) {
+    return bad(res, state.clock.half === 2 ? "Spielzeit ist abgelaufen" : "1. Halbzeit ist abgelaufen – zuerst 2. Halbzeit setzen");
+  }
   if (!state.clock.running) {
     state.clock.running = true;
     state.clock.startedAt = nowMs();
@@ -350,8 +357,7 @@ app.get("/api/clock/adjust/:seconds", (req, res) => {
 });
 app.get("/api/clock/half/:n", (req, res) => {
   const n = Number(req.params.n) === 2 ? 2 : 1;
-  const startMin = n === 2 ? Number(data.match.halbzeit_min || 30) : 0;
-  state.clock = { running: false, baseMs: startMin * 60 * 1000, startedAt: null, half: n };
+  state.clock = { running: false, baseMs: n === 2 ? halfMs() : 0, startedAt: null, half: n };
   introPending = true;
   if (n === 1) {
     state.timeouts = { H: Number(data.match.timeouts_je_team || 3), A: Number(data.match.timeouts_je_team || 3) };
@@ -696,16 +702,21 @@ app.get("/api/reload", async (req, res) => {
   }
   setInterval(() => {
     if (!state.clock.running) return;
-    // Spielende: die Handball-Uhr kennt keine Nachspielzeit, daher beendet der Schlusspfiff exakt bei 2 x Halbzeit-Minuten
-    const fullMs = Number(data.match.halbzeit_min || 30) * 2 * 60 * 1000;
-    if (state.clock.half === 2 && clockMs() >= fullMs && !(state.show.fulltime && state.show.fulltime.kind === "final")) {
-      state.clock.baseMs = fullMs;
+    // Die Handball-Uhr kennt keine Nachspielzeit: sie bleibt am Ende jeder Halbzeit exakt stehen.
+    // Nach der 2. Halbzeit erscheint zusätzlich der Endstand, die Halbzeit-Grafik blendet die Regie selbst ein.
+    if (clockMs() >= clockEndMs()) {
+      state.clock.baseMs = clockEndMs();
       state.clock.running = false;
       state.clock.startedAt = null;
-      state.show.fulltime = { kind: "final", startedAt: nowMs() };
-      state.show.scorebugIntro = true;
-      clearTimeout(scorebugIntroTimer);
-      scorebugIntroTimer = setTimeout(() => { state.show.scorebugIntro = false; broadcast(); }, SCOREBUG_INTRO_MS);
+      if (state.clock.half === 2 && !(state.show.fulltime && state.show.fulltime.kind === "final")) {
+        state.show.fulltime = { kind: "final", startedAt: nowMs() };
+        state.show.scorebugIntro = true;
+        clearTimeout(scorebugIntroTimer);
+        scorebugIntroTimer = setTimeout(() => { state.show.scorebugIntro = false; broadcast(); }, SCOREBUG_INTRO_MS);
+      }
+      broadcast(); // "state", damit auch die Steuerung den Stopp sofort zeigt
+      pushCompanion();
+      return;
     }
     broadcast("tick");
   }, 1000);

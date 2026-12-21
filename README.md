@@ -44,7 +44,7 @@ npm run grist:check                             # Spielerdaten aus Grist prüfen
 
 Der Spielstand wird laufend in `state/` gesichert und nach einem Neustart wiederhergestellt. Bis 10 Minuten Ausfall läuft alles nahtlos weiter (auch die Uhr), bis 6 Stunden bleiben Spielstand und Statistik erhalten (Uhr steht, Grafiken aus), danach startet der Server bei 0:0. Vor jedem Spiel in der Steuerung **Neues Spiel** drücken.
 
-Anders als im Fußball-Projekt gibt es keine Nachspielzeit-Anzeige – die Handball-Uhr stoppt bei jedem Pfiff (Pause-Taste), statt am Ende Zusatzzeit zu addieren.
+Anders als im Fußball-Projekt gibt es keine Nachspielzeit-Anzeige – die Handball-Uhr stoppt bei jedem Pfiff (Pause-Taste), statt am Ende Zusatzzeit zu addieren. Bei 30:00 und 60:00 (Länge aus `halbzeit_min` in Grist) bleibt sie von selbst stehen.
 
 ## Lizenz
 
