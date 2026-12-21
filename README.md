@@ -48,7 +48,9 @@ Ohne `PORT` startet der Server auf 3000. Dieser Port ist hier durch die oGraf-Re
 ## Offen
 
 - [ ] Mit echten Spielerdaten und Fotos aus Grist prüfen (`npm run grist:check`)
-- [ ] CasparCG-Ausgabe auf DeckLink-Hardware testen, Inhalt für Kanal 2 festlegen
+- [ ] CasparCG-Ausgabe auf DeckLink-Hardware testen
+
+Kanal 2 in der CasparCG-Config ist Reserve für eine spätere zweite Ebene (eigenes Key/Fill-Paar).
 
 ## Steuerung
 
