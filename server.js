@@ -160,9 +160,12 @@ function loadState() {
   pendingOut = saved.pendingOut || null;
   console.log(`Spielstand wiederhergestellt: ${state.score.H}:${state.score.A}, Uhr ${state.clock.running ? "läuft" : "steht"}${age > KURZER_AUSFALL_MS ? ", Grafiken aus (Ausfall über 10 Minuten)" : ""}`);
 }
-// Ende der laufenden Halbzeit auf der Spieluhr (30:00 bzw. 60:00, Länge aus Spiel.halbzeit_min)
+// Ende der laufenden Halbzeit auf der Spieluhr (30:00, 60:00, Verlängerung 65:00, 70:00; Längen aus Spiel.halbzeit_min und verlaengerung_min)
 const halfMs = () => Number(data.match.halbzeit_min || 30) * 60 * 1000;
-const clockEndMs = () => halfMs() * (state.clock.half === 2 ? 2 : 1);
+const otMs = () => Number(data.match.verlaengerung_min || 5) * 60 * 1000;
+// Beginn eines Abschnitts: 1/2 = Halbzeiten, 3/4 = Halbzeiten der Verlängerung (60:00 und 65:00), 5 = Ende der Verlängerung
+const halfStartMs = (n) => Math.min(n - 1, 2) * halfMs() + Math.max(0, n - 3) * otMs();
+const clockEndMs = () => halfStartMs(state.clock.half + 1);
 function clockMs() {
   const c = state.clock;
   return Math.min(clockEndMs(), c.baseMs + (c.running ? nowMs() - c.startedAt : 0));
@@ -326,7 +329,9 @@ app.get("/api/sevenm/off", (req, res) => { clearTimeout(sevenmTimer); state.show
 // Uhr (2 x Halbzeit, Länge aus Spiel.halbzeit_min, Standard 30)
 app.get("/api/clock/start", (req, res) => {
   if (!state.clock.running && clockMs() >= clockEndMs()) {
-    return bad(res, state.clock.half === 2 ? "Spielzeit ist abgelaufen" : "1. Halbzeit ist abgelaufen – zuerst 2. Halbzeit setzen");
+    return bad(res, [
+      "1. Halbzeit ist abgelaufen – zuerst 2. Halbzeit setzen", "Spielzeit ist abgelaufen – für eine Verlängerung zuerst Verl. 1. HZ setzen",
+      "Zuerst 2. Halbzeit der Verlängerung setzen", "Verlängerung ist abgelaufen"][state.clock.half - 1]);
   }
   if (!state.clock.running) {
     state.clock.running = true;
@@ -363,8 +368,9 @@ app.get("/api/clock/adjust/:seconds", (req, res) => {
   ok(res);
 });
 app.get("/api/clock/half/:n", (req, res) => {
-  const n = Number(req.params.n) === 2 ? 2 : 1;
-  state.clock = { running: false, baseMs: n === 2 ? halfMs() : 0, startedAt: null, half: n };
+  const n = [1, 2, 3, 4].includes(Number(req.params.n)) ? Number(req.params.n) : 1; // 3/4 = Verlängerung
+  if (n > 2) state.show.fulltime = null; // Endstand nach 60:00 wieder wegnehmen, sonst bliebe "SPIELENDE" statt der Uhr
+  state.clock = { running: false, baseMs: halfStartMs(n), startedAt: null, half: n };
   introPending = true;
   if (n === 1) {
     state.timeouts = { H: Number(data.match.timeouts_je_team || 3), A: Number(data.match.timeouts_je_team || 3) };
@@ -710,12 +716,14 @@ app.get("/api/reload", async (req, res) => {
   setInterval(() => {
     if (!state.clock.running) return;
     // Die Handball-Uhr kennt keine Nachspielzeit: sie bleibt am Ende jeder Halbzeit exakt stehen.
-    // Nach der 2. Halbzeit erscheint zusätzlich der Endstand, die Halbzeit-Grafik blendet die Regie selbst ein.
+    // Nach der 2. Halbzeit und nach der Verlängerung erscheint zusätzlich der Endstand, ausser ein K.-o.-Spiel steht unentschieden.
+    // Die Halbzeit-Grafik blendet die Regie selbst ein.
     if (clockMs() >= clockEndMs()) {
       state.clock.baseMs = clockEndMs();
       state.clock.running = false;
       state.clock.startedAt = null;
-      if (state.clock.half === 2 && !(state.show.fulltime && state.show.fulltime.kind === "final")) {
+      const offen = data.match.ko && state.score.H === state.score.A;
+      if (state.clock.half % 2 === 0 && !offen && !(state.show.fulltime && state.show.fulltime.kind === "final")) {
         state.show.fulltime = { kind: "final", startedAt: nowMs() };
         state.show.scorebugIntro = true;
         clearTimeout(scorebugIntroTimer);

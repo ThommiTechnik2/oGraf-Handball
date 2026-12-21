@@ -569,7 +569,7 @@
     const m = data.match || {};
     const rt = el("roundTag");
     if (!show.scorebug) { rt.classList.add("hidden"); return; }
-    const items = [clock.half === 2 ? "2. Halbzeit" : "1. Halbzeit", m.runde, m.spielort, hashtag].filter((x) => x && String(x).trim());
+    const items = [["1. Halbzeit", "2. Halbzeit", "1. Halbzeit Verlängerung", "2. Halbzeit Verlängerung"][clock.half - 1], m.runde, m.spielort, hashtag].filter((x) => x && String(x).trim());
     if (!items.length) { rt.classList.add("hidden"); return; }
     const idx = Math.floor(Date.now() / 30000) % items.length;
     rt.textContent = items[idx];
@@ -764,7 +764,7 @@
     if (!show.topscorers) return;
     const matchOver = show.fulltime && show.fulltime.kind === "final";
     el("tsPill").textContent = frauen(state) ? "Top-Torschützinnen" : "Top-Torschützen";
-    fillBcHeader("ts", state, matchOver ? "Spielende" : "Ende 1. Halbzeit");
+    fillBcHeader("ts", state, matchOver ? "Spielende" : state.clock.half > 2 ? "Verlängerung" : "Ende 1. Halbzeit");
     for (const team of ["H", "A"]) {
       const tally = new Map();
       events.filter((e) => e.type === "goal" && e.team === team && e.nr != null).forEach((e) => {
@@ -790,7 +790,8 @@
     const gt = show.goaltimeline;
     el("goaltimelineCard").classList.toggle("show", !!gt);
     if (!gt) return;
-    fillBcHeader("gt", state, gt.half === 2 ? "Spielende" : "Ende 1. Halbzeit");
+    const inVerl = state.clock.half > 2 && !(show.fulltime && show.fulltime.kind === "final");
+    fillBcHeader("gt", state, gt.half === 2 ? (inVerl ? "Verlängerung" : "Spielende") : "Ende 1. Halbzeit");
     const halfMin = Number((data.match || {}).halbzeit_min || 30);
     const offsetMin = gt.half === 2 ? halfMin : 0;
     el("gtPillLabel").textContent = gt.half === 2 ? "2. Halbzeit" : "1. Halbzeit";

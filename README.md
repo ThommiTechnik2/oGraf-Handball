@@ -49,7 +49,6 @@ Ohne `PORT` startet der Server auf 3000. Dieser Port ist hier durch die oGraf-Re
 
 - [ ] Mit echten Spielerdaten und Fotos aus Grist prüfen (`npm run grist:check`)
 - [ ] CasparCG-Ausgabe auf DeckLink-Hardware testen, Inhalt für Kanal 2 festlegen
-- [ ] Evtl. Verlängerung (2 × 5 Minuten), die Uhr endet bisher bei 60:00
 
 ## Steuerung
 
@@ -58,6 +57,8 @@ Ohne `PORT` startet der Server auf 3000. Dieser Port ist hier durch die oGraf-Re
 Der Spielstand wird laufend in `state/` gesichert und nach einem Neustart wiederhergestellt. Bis 10 Minuten Ausfall läuft alles nahtlos weiter (auch die Uhr), bis 6 Stunden bleiben Spielstand und Statistik erhalten (Uhr steht, Grafiken aus), danach startet der Server bei 0:0. Vor jedem Spiel in der Steuerung **Neues Spiel** drücken.
 
 Anders als im Fußball-Projekt gibt es keine Nachspielzeit-Anzeige – die Handball-Uhr stoppt bei jedem Pfiff (Pause-Taste), statt am Ende Zusatzzeit zu addieren. Bei 30:00 und 60:00 (Länge aus `halbzeit_min` in Grist) bleibt sie von selbst stehen.
+
+**Verlängerung:** Nach 60:00 „Verl. 1. HZ“ drücken, die Uhr läuft von 60:00 bis 65:00, danach „Verl. 2. HZ“ bis 70:00 (Länge aus `verlaengerung_min`, Standard 5). Bei Pokalspielen in Grist **K.-o.-Spiel** anhaken, dann erscheint bei Unentschieden nicht von selbst der Endstand. Eine zweite Verlängerung und das 7-Meter-Werfen gibt es noch nicht, die Tor-Verteilung zeigt nur die reguläre Spielzeit.
 
 ## Lizenz
 

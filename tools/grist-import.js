@@ -96,6 +96,7 @@ const PLAN = [
       { Schluessel: "kurz_home", Wert: "BSP", Hinweis: "Kürzel Heim (3 Buchstaben)" },
       { Schluessel: "kurz_away", Wert: "MUS", Hinweis: "Kürzel Gast (3 Buchstaben)" },
       { Schluessel: "halbzeit_min", Wert: 30, Hinweis: "Minuten pro Halbzeit (IHF: 2x30)" },
+      { Schluessel: "verlaengerung_min", Wert: 5, Hinweis: "Minuten pro Halbzeit der Verlängerung (IHF: 2x5)" },
       { Schluessel: "timeouts_je_team", Wert: 3, Hinweis: "Team-Time-outs pro Team und Spiel, je 1 Minute" },
       { Schluessel: "schiedsrichter", Wert: "", Hinweis: "" },
       { Schluessel: "schiedsrichter1", Wert: "", Hinweis: "Schiedsrichter 1" },
@@ -151,7 +152,7 @@ const PLAN = [
   },
   {
     id: "Spieltag",
-    cols: [["Heim", "Heim", "Ref:Vereine"], ["Gast", "Gast", "Ref:Vereine"], ["Frauen", "Frauen", "Bool"], ["Notiz", "Notiz", "Text"]],
+    cols: [["Heim", "Heim", "Ref:Vereine"], ["Gast", "Gast", "Ref:Vereine"], ["Frauen", "Frauen", "Bool"], ["KO", "K.-o.-Spiel", "Bool"], ["Notiz", "Notiz", "Text"]],
     zeigt: { Heim: "Verein", Gast: "Verein" },
     seed: async (verein) => [{ Heim: await verein("HC Beispiel"), Gast: await verein("SV Muster"), Notiz: "Es zählt nur die erste Zeile" }],
   },

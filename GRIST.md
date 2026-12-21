@@ -62,7 +62,7 @@ Vorhandene Tabellen werden nie überschrieben oder ergänzt. Zum Neuanlegen: Tab
 3. In der Steuerung **Grist neu laden**. Sie meldet Auffälligkeiten, z. B. 6 statt 7 auf Start, fehlende oder doppelte Nummern.
 
 Aus `Vereine` kommen Name, Kürzel, Farbe, Logo und Trainer. Diese Angaben haben Vorrang vor `Spiel`, `Design` und `Staff`; ohne Farbe gilt die aus `Design`.
-**Frauen** (in `Spieltag`) anhaken: Die Grafiken zeigen dann „Kapitänin“, „Top-Torschützinnen“ und „Paraden“. **Trainer-Rolle** (in `Vereine`): `Trainer` oder `Trainerin`.
+**Frauen** (in `Spieltag`) anhaken: Die Grafiken zeigen dann „Kapitänin“, „Top-Torschützinnen“ und „Paraden“. **K.-o.-Spiel** (in `Spieltag`) anhaken: Bei Unentschieden erscheint nach 60:00 und 70:00 nicht von selbst der Endstand. **Trainer-Rolle** (in `Vereine`): `Trainer` oder `Trainerin`.
 Ist auf einer Seite kein Verein gewählt, gelten dort wie bisher `Spiel`, `Design`, `Staff` und `Spieler`.
 
 In `Kader` ist **Jahrgang** das Geburtsjahr, die Vorstellung zeigt es statt des Alters. **Erfolge** erscheint in der Vorstellung, höchstens drei Zeilen. Umbruch in der Zelle mit Shift+Enter.

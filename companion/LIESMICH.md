@@ -31,7 +31,7 @@ Die unterste Reihe ist auf jeder Seite gleich: Seitenwechsel und ALLES AUS (0,6 
 | 2 / 3 | Heim / Gast | 16 Spieler; Tor, 7M-Tor, 2 Minuten, Gelb, Rot, Bauchbinden |
 | 4 | Bauchbinden | Kommentator, Experte, Reporter, Schiedsrichter, 16 Presets aus Grist |
 | 5 | Grafik | Aufstellungen, Tore der letzten Minuten, aus Grist: 4 Social, 8 Ergebnisse, 8 Statistikkarten; Grist neu laden |
-| 6 | Ablauf | Halbzeit und Spielende von links nach rechts; jede Taste blendet die vorherige Grafik aus; NEUES SPIEL (2 s halten) setzt alles auf Anfang |
+| 6 | Ablauf | Halbzeit und Spielende von links nach rechts; jede Taste blendet die vorherige Grafik aus; NEUES SPIEL (2 s halten) setzt alles auf Anfang; Verlängerung 1. / 2. HZ setzen (1 s halten) |
 | 7 | Statistik | Konter, Paraden, Pässe zählen und zeigen; letzte Zeitstrafe löschen |
 | 8 | Spieler-Grafik | Spieler des gewählten Teams; Vorstellung, Wechsel, 7-Meter verfehlt. Erreichbar über SPIELER-GRAFIK ▶ auf Seite 2 und 3 |
 

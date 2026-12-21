@@ -150,7 +150,9 @@ def baue_seite(nr, name, reihen):
 
 
 # ---------------------------------------------------------------- Seiten
-UHR = f"${{msToTimestamp({j('clock.ms')} || 0, 'mm:ss')}}"
+MS = f"({j('clock.ms')} || 0)"
+# Minuten selbst rechnen: msToTimestamp beginnt nach 60 Minuten wieder bei 00 (Verlängerung)
+UHR = "${" + f"concat({MS} < 600000 ? '0' : '', floor({MS} / 60000), ':', msToTimestamp({MS}, 'ss'))" + "}"
 GEWAEHLT = "${" + j("select.label") + " || '–'}"
 
 
@@ -165,7 +167,7 @@ def seite_spiel():
 
     return baue_seite(SPIEL, "HB Spiel", [
         [stand("H"), team_taste("H", "{K}\\nKORREKTUR\\n+1", "score/H/1"), team_taste("H", "{K} TOR\\nZURÜCK", "goal/H/undo"),
-         taste(t_ausdruck(UHR + "\\n${" + j("clock.half") + "}. HZ"), [], "anzeige",
+         taste(t_ausdruck(UHR + "\\n${" + f"{j('clock.half')} > 2 ? {verbinde(repr('VL '), j('clock.half') + ' - 2')} : {verbinde(j('clock.half'), repr('. HZ'))}" + "}"), [], "anzeige",
                [farbe_wenn(f"bool({j('clock.running')})", "gruen")], ausdruck=True, groesse=34),
          taste(t_ausdruck("GEWÄHLT\\n" + GEWAEHLT), [], "anzeige", ausdruck=True),
          team_taste("A", "{K} TOR\\nZURÜCK", "goal/A/undo"), team_taste("A", "{K}\\nKORREKTUR\\n+1", "score/A/1"), stand("A")],
@@ -330,7 +332,9 @@ def seite_ablauf():
          vollbild(*top), vollbild("TORE\\n2. HZ", "zeit", "goaltimeline/2/on", f"{j('show.goaltimeline.half')} == 2"),
          vollbild(*ah), vollbild(*ag)],
         # löscht Spielstand, Uhr und Statistik, deshalb lange halten und abseits der übrigen Tasten
-        [api("NEUES\\nSPIEL\\n(2 s halten)", "game/new", "alarm", halten=2000)],
+        [api("NEUES\\nSPIEL\\n(2 s halten)", "game/new", "alarm", halten=2000), None,
+         api("VERL.\\n1. HZ\\n(halten)", "clock/half/3", "weg", f"{j('clock.half')} == 3", halten=1000),
+         api("VERL.\\n2. HZ\\n(halten)", "clock/half/4", "weg", f"{j('clock.half')} == 4", halten=1000)],
     ])
 
 

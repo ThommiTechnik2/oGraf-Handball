@@ -9,7 +9,7 @@ function applyKader(data, rows) {
   const info = [], hinweise = [];
   const tag = (rows.Spieltag || [])[0];
   if (!tag) return { info, hinweise };
-  data.match = { ...data.match, frauen: tag.Frauen === true }; // weibliche Formen in den Grafiken
+  data.match = { ...data.match, frauen: tag.Frauen === true, ko: tag["K.-o.-Spiel"] === true }; // weibliche Formen; Unentschieden ist nicht das Ende
   const vereine = rows.Vereine || [];
   const sides = [["Heim", "home", "H"], ["Gast", "away", "A"]];
   if (Number(tag.Heim) > 0 && tag.Heim === tag.Gast) hinweise.push("Heim und Gast sind derselbe Verein");
