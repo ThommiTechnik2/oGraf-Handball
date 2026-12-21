@@ -26,9 +26,8 @@
   .side.away { border-radius: 0 29px 29px 0; }
   .flag { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #fff; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); overflow: hidden; }
   .flag img, .circ img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-  .score { width: 58px; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 900; color: #111; }
+  .score { width: 58px; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 900; color: #fff; background: #2b2e32; }
   .clockbox { padding: 0 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-left: 2px solid #eee; border-right: 2px solid #eee; min-width: 150px; }
-  .half { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #888; text-transform: uppercase; }
   .time { font-size: 26px; font-weight: 900; color: #111; font-variant-numeric: tabular-nums; }
 
   .venue { display: block; margin-top: 8px; background: #2b2e32; color: #fff; font-weight: 700; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; padding: 6px 26px; border-radius: 8px; }
@@ -243,7 +242,6 @@
         </div>
         <div class="score" id="scoreH">0</div>
         <div class="clockbox">
-          <div class="half" id="half">1. HALBZEIT</div>
           <div class="time" id="time">00:00</div>
         </div>
         <div class="score" id="scoreA">0</div>
@@ -439,9 +437,9 @@
     el("scoreA").textContent = score.A;
     const halftimeBreak = show.fulltime && show.fulltime.kind === "half";
     const matchFinished = show.fulltime && show.fulltime.kind === "final";
-    if (halftimeBreak) { el("half").textContent = ""; el("time").textContent = "HALBZEIT"; }
-    else if (matchFinished) { el("half").textContent = ""; el("time").textContent = "SPIELENDE"; }
-    else { el("half").textContent = clock.half === 2 ? "2. Halbzeit" : "1. Halbzeit"; el("time").textContent = fmtClock(clock.ms); }
+    if (halftimeBreak) el("time").textContent = "HALBZEIT";
+    else if (matchFinished) el("time").textContent = "SPIELENDE";
+    else el("time").textContent = fmtClock(clock.ms);
 
     el("scorebug").classList.toggle("show", !!show.scorebug);
 
@@ -545,7 +543,6 @@
       ];
       slideInsert(el("timeoutstats"), rows.map(([h, label, a]) =>
         `<div class="ts-row"><span>${h || "–"}</span><span class="ts-label">${label}</span><span>${a || "–"}</span></div>`).join(""));
-      el("half").textContent = "";
       el("time").textContent = "STATISTIK";
     } else {
       slideInsert(el("timeoutstats"), null);
