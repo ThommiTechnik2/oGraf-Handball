@@ -68,7 +68,7 @@
   .timeoutstats .ts-row .ts-label { font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #777; }
 
   /* Team-Time-out: Dauer-Pille, wandert beim Einblenden der Statistik-Tabelle von unter- nach oberhalb des Spielstands */
-  .tto-pill { position: absolute; top: 100%; margin-top: 64px; background: #fff; color: #111; font-weight: 800; font-size: 15px; letter-spacing: .03em; padding: 7px 18px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.3); white-space: nowrap; opacity: 0; transition: opacity .2s ease, top .25s ease, bottom .25s ease; }
+  .tto-pill { position: absolute; top: 100%; margin-top: 8px; background: #fff; color: #111; font-weight: 800; font-size: 15px; letter-spacing: .03em; padding: 7px 18px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.3); white-space: nowrap; opacity: 0; transition: opacity .2s ease, top .25s ease, bottom .25s ease; }
   .tto-pill.hidden { display: none; }
   .tto-pill.show { opacity: 1; }
   .tto-pill.team-h { left: 10px; }
@@ -593,7 +593,8 @@
     ];
     cfg.forEach(({ id, team }) => {
       const elm = el(id);
-      const on = show.emptygoal && show.emptygoal[team];
+      const inTimeout = show.timeout && show.timeout.team === team; // dort sitzt dann die TTO-Pille
+      const on = show.emptygoal && show.emptygoal[team] && !inTimeout;
       elm.classList.toggle("hidden", !on);
       elm.classList.toggle("show", !!on);
       if (on) {
