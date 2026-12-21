@@ -732,7 +732,8 @@
     el(prefix + "TeamA").textContent = m.team_away || "Gast";
     setCrest(el(prefix + "FlagH"), m.kurz_home || "H", d.home_color, d.logo_home);
     setCrest(el(prefix + "FlagA"), m.kurz_away || "A", d.away_color, d.logo_away);
-    el(prefix + "Score").textContent = `${score.H}-${score.A}`;
+    const stand = (tagLabel === "Ende 1. Halbzeit" && state.halfScore) || score; // nach der Pause den Halbzeitstand zeigen
+    el(prefix + "Score").textContent = `${stand.H}-${stand.A}`;
     const tagEl = document.getElementById(prefix + "Tag");
     const so = state.shootout; // entschieden im 7-Meter-Werfen: Ergebnis zum Endstand dazuschreiben
     if (tagEl && tagLabel) tagEl.textContent = tagLabel + (tagLabel === "Spielende" && so.winner ? ` · 7-Meter ${so.H}:${so.A}` : "");
@@ -787,12 +788,13 @@
     const { show, events, data } = state;
     el("topscorersCard").classList.toggle("show", !!show.topscorers);
     if (!show.topscorers) return;
-    const matchOver = show.fulltime && show.fulltime.kind === "final";
     el("tsPill").textContent = frauen(state) ? "Top-Torschützinnen" : "Top-Torschützen";
-    fillBcHeader("ts", state, matchOver ? "Spielende" : state.clock.half > 2 ? "Verlängerung" : "Ende 1. Halbzeit");
+    const phase = show.topscorers; // half, final oder live
+    const halfMin = Number((data.match || {}).halbzeit_min || 30);
+    fillBcHeader("ts", state, phase === "half" ? "Ende 1. Halbzeit" : phase === "final" ? "Spielende" : state.clock.half > 2 ? "Verlängerung" : "2. Halbzeit");
     for (const team of ["H", "A"]) {
       const tally = new Map();
-      events.filter((e) => e.type === "goal" && e.team === team && e.nr != null).forEach((e) => {
+      events.filter((e) => e.type === "goal" && e.team === team && e.nr != null && !(phase === "half" && parseInt(e.minute, 10) > halfMin)).forEach((e) => {
         const key = e.nr;
         const cur = tally.get(key) || { nr: e.nr, name: e.name, count: 0 };
         cur.count += 1;

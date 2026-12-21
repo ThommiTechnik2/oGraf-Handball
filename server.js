@@ -91,6 +91,7 @@ const state = {
     topscorers: false, goaltimeline: null, halftimeStats: false, attackchart: null, goalswindow: false,
     finalStats: false, shootout: false,
   },
+  halfScore: null, // Spielstand beim Setzen der 2. Halbzeit, für Karten "Ende 1. Halbzeit"
   shootout: [], // 7-Meter-Werfen: { team, nr, name, made } in Wurf-Reihenfolge, zählt nicht zum Spielstand
   events: [], // Karten/Zeitstrafen/Wechsel (für Companion-Anzeige und Verlauf)
 };
@@ -206,6 +207,7 @@ function publicState() {
     timeouts: state.timeouts,
     suspensions: suspensionsSnapshot(),
     lastGoalAtMs: state.lastGoalAtMs,
+    halfScore: state.halfScore,
     fastbreaks: state.fastbreaks,
     saves: state.saves,
     passes: state.passes,
@@ -215,7 +217,7 @@ function publicState() {
     show: state.show,
     pendingOut: typeof pendingOut !== "undefined" && pendingOut ? fmt(pendingOut.p) : null,
     shootout: { throws: state.shootout, ...shootoutStand() },
-    events: state.events.slice(-20),
+    events: state.events, // alle: Top-Torschützen und Tor-Verteilung zählen daraus
     data,
   };
 }
@@ -372,6 +374,8 @@ app.get("/api/clock/adjust/:seconds", (req, res) => {
 });
 app.get("/api/clock/half/:n", (req, res) => {
   const n = [1, 2, 3, 4].includes(Number(req.params.n)) ? Number(req.params.n) : 1; // 3/4 = Verlängerung
+  if (n === 1) state.halfScore = null;
+  else if (state.clock.half === 1) state.halfScore = { ...state.score };
   if (n > 2) state.show.fulltime = null; // Endstand nach 60:00 wieder wegnehmen, sonst bliebe "SPIELENDE" statt der Uhr
   state.clock = { running: false, baseMs: halfStartMs(n), startedAt: null, half: n };
   introPending = true;
@@ -413,11 +417,20 @@ const TOGGLES = {
   "top-scorers": "topscorers", "halftime-stats": "halftimeStats",
   "goals-window": "goalswindow", "final-stats": "finalStats", shootout: "shootout",
 };
+// Top-Torschützen: "half" (nur 1. Halbzeit), "final" (Spielende) oder "live". Bei on/toggle entscheidet der Spielabschnitt.
+function topscorersPhase(mode) {
+  if (mode === "half" || mode === "final") return mode;
+  if (mode !== "on" && (mode !== "toggle" || state.show.topscorers)) return false;
+  if (state.show.fulltime && state.show.fulltime.kind === "final") return "final";
+  if (state.clock.half === 1) return "half";
+  return (state.clock.half % 2 === 0 && !state.clock.running && clockMs() >= clockEndMs()) ? "final" : "live";
+}
 app.get("/api/show/:name{/:mode}", (req, res) => {
   const key = TOGGLES[req.params.name];
   if (!key) return bad(res, "unbekannte Grafik");
   const mode = req.params.mode || "toggle";
-  state.show[key] = mode === "toggle" ? !state.show[key] : mode === "on";
+  if (key === "topscorers") state.show[key] = topscorersPhase(mode);
+  else state.show[key] = mode === "toggle" ? !state.show[key] : mode === "on";
   if (key === "scorebug") {
     clearTimeout(scorebugIntroTimer);
     if (state.show.scorebug) {
@@ -474,7 +487,7 @@ app.get("/api/attackchart/:team/show{/:mode}", (req, res) => {
   const t = teamOf(req.params.team);
   const mode = req.params.mode || "toggle";
   const active = state.show.attackchart && state.show.attackchart.team === t;
-  state.show.attackchart = mode === "off" || (mode !== "on" && active) ? null : { team: t };
+  state.show.attackchart = mode === "off" || (mode === "toggle" && active) ? null : { team: t, phase: mode }; // phase half/final: nur für die Tasten im Ablauf
   ok(res);
 });
 

@@ -344,21 +344,26 @@ def seite_ablauf():
         # goaltimeline/1/off löscht auch Halbzeit 2, attackchart/H/show/off auch Gast
         return taste(text, rest + [get("/api/" + pfad)], farbe, [farbe_wenn(an, "onair")])
 
-    top = ("TOP-TOR-\\nSCHÜTZEN", "top", "show/top-scorers/on", zeigt("topscorers"))
-    ah = ("ANGRIFF\\nHEIM", "angriff", "attackchart/H/show/on", f"{j('show.attackchart.team')} == 'H'", "heim")
-    ag = ("ANGRIFF\\nGAST", "angriff", "attackchart/A/show/on", f"{j('show.attackchart.team')} == 'A'", "gast")
+    # Halbzeit- und Spielende-Reihe zeigen dieselben Karten, "half"/"final" hält sie auseinander
+    def top(phase):
+        return vollbild("TOP-TOR-\\nSCHÜTZEN", "top", f"show/top-scorers/{phase}", f"{j('show.topscorers')} == '{phase}'")
+
+    def angriff(t, phase):
+        return vollbild("ANGRIFF\\n" + ("HEIM" if t == "H" else "GAST"), "angriff", f"attackchart/{t}/show/{phase}",
+                        f"{j('show.attackchart.team')} == '{t}' && {j('show.attackchart.phase')} == '{phase}'", "heim" if t == "H" else "gast")
+
     alle_aus = taste("ABLAUF\\nAUS", [get("/api/" + p) for p in aus.values()], "alarm")
     return baue_seite(ABLAUF, "HB Ablauf", [
         [taste("HALBZEIT\\n▶", [], "anzeige"),
          vollbild("STAND\\nHALBZEIT", "stand", "fulltime/half", f"{j('show.fulltime.kind')} == 'half'"),
          vollbild("HALBZEIT-\\nSTATISTIK", "hz", "show/halftime-stats/on", zeigt("halftimeStats")),
-         vollbild(*top), vollbild("TORE\\n1. HZ", "zeit", "goaltimeline/1/on", f"{j('show.goaltimeline.half')} == 1"),
-         vollbild(*ah), vollbild(*ag), alle_aus],
+         top("half"), vollbild("TORE\\n1. HZ", "zeit", "goaltimeline/1/on", f"{j('show.goaltimeline.half')} == 1"),
+         angriff("H", "half"), angriff("A", "half"), alle_aus],
         [taste("SPIELENDE\\n▶", [], "anzeige"),
          vollbild("ENDSTAND", "stand", "fulltime/final", f"{j('show.fulltime.kind')} == 'final'"),
          vollbild("END-\\nSTATISTIK", "end", "show/final-stats/on", zeigt("finalStats")),
-         vollbild(*top), vollbild("TORE\\n2. HZ", "zeit", "goaltimeline/2/on", f"{j('show.goaltimeline.half')} == 2"),
-         vollbild(*ah), vollbild(*ag)],
+         top("final"), vollbild("TORE\\n2. HZ", "zeit", "goaltimeline/2/on", f"{j('show.goaltimeline.half')} == 2"),
+         angriff("H", "final"), angriff("A", "final")],
         # löscht Spielstand, Uhr und Statistik, deshalb lange halten und abseits der übrigen Tasten
         [api("NEUES\\nSPIEL\\n(2 s halten)", "game/new", "alarm", halten=2000), None,
          api("VERL.\\n1. HZ\\n(halten)", "clock/half/3", "weg", f"{j('clock.half')} == 3", halten=1000),

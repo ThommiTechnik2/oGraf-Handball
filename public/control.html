@@ -279,8 +279,8 @@ function buildAcFields(st) {
 const HALFTIME_SEQ = [
   { label: "Halbzeitstand", on: "fulltime/half", off: "fulltime/off" },
   { label: "Statistik", on: "show/halftime-stats/on", off: "show/halftime-stats/off" },
-  { label: "Top-Torschützen", on: "show/top-scorers/on", off: "show/top-scorers/off" },
-  { label: "Tor-Verteilung", on: "goaltimeline/1/on", off: "goaltimeline/1/off" },
+  { label: "Top-Torschützen", on: "show/top-scorers/half", off: "show/top-scorers/off" },
+  { label: "Tor-Verteilung 1. HZ", on: "goaltimeline/1/on", off: "goaltimeline/1/off" },
   { label: "Angriffsauswertung Heim", on: "attackchart/H/show/on", off: "attackchart/H/show/off" },
   { label: "Angriffsauswertung Gast", on: "attackchart/A/show/on", off: "attackchart/A/show/off" },
 ];
@@ -300,7 +300,7 @@ $("htStop").onclick = () => { htHideCurrent(); htIdx = -1; htUpdateLabel(); };
 
 const FULLTIME_SEQ = [
   { label: "Endstatistik", on: "show/final-stats/on", off: "show/final-stats/off" },
-  { label: "Top-Torschützen", on: "show/top-scorers/on", off: "show/top-scorers/off" },
+  { label: "Top-Torschützen", on: "show/top-scorers/final", off: "show/top-scorers/off" },
   { label: "Tor-Verteilung 2. HZ", on: "goaltimeline/2/on", off: "goaltimeline/2/off" },
   { label: "Angriffsauswertung Heim", on: "attackchart/H/show/on", off: "attackchart/H/show/off" },
   { label: "Angriffsauswertung Gast", on: "attackchart/A/show/on", off: "attackchart/A/show/off" },

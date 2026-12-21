@@ -1,6 +1,6 @@
 # Companion-Konfiguration – Stream Deck XL
 
-`Handball.companionconfig` ist für Companion 5.1.3 und ein Stream Deck XL (8x4).
+`Handball.companionconfig` ist für Companion ab 5.1.3 (getestet auch mit 5.2.0) und ein Stream Deck XL (8x4).
 Anpassen am besten direkt in Companion und danach wieder hierhin exportieren.
 
 `companion_konfig.py` hat die erste Version erzeugt. Er schreibt nach `Handball_generiert.companionconfig`,
