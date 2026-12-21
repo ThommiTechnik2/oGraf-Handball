@@ -37,3 +37,6 @@ REFERENZ/
 
 # Gesicherter Spielstand (server.js), nur lokal
 state/
+
+# Anweisungen für Claude Code, nur lokal
+CLAUDE.md
