@@ -84,7 +84,7 @@ const state = {
   },
   show: {
     scorebug: false, scorebugIntro: false, lineupH: false, lineupA: false, referees: false,
-    lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null, slomo: null,
+    lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null,
     sub: null, fulltime: null, results: null, social: null, statkarte: null,
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
     emptygoal: { H: false, A: false }, passiv: null,
@@ -103,15 +103,12 @@ let goalTimer = null;
 let cardTimer = null;
 let sevenmTimer = null;
 let subTimer = null;
-let slomoTimer = null;
 let picked = false; // Spieler seit dem letzten Wurf im 7-Meter-Werfen bewusst gewählt? Sonst bleibt der Wurf ohne Namen
-let slomoSeq = 1;
 const SCOREBUG_INTRO_MS = 6000; // Runde + Spielort so lange mit anzeigen, danach nur noch der kompakte Scorebug
 const GOAL_INSERT_MS = 4000; // Torschütze-Zeile so lange unter dem Scorebug einblenden
 const CARD_INSERT_MS = 4500; // Karten-Zeile so lange unter dem Scorebug einblenden (Original: ca. 4 s)
 const SEVENM_INSERT_MS = 4000; // 7-Meter-Zeile so lange unter dem Scorebug einblenden
 const SUB_INSERT_MS = 8000; // Wechsel-Karte so lange nach dem letzten Wechsel stehen lassen
-const SLOMO_MS = 1300; // Dauer des Slomo-Trenners (Animation läuft clientseitig in derselben Zeit ab)
 
 const nowMs = () => Date.now();
 
@@ -152,7 +149,7 @@ function loadState() {
   const s = saved.state;
   for (const key of Object.keys(state)) if (s[key] !== undefined) state[key] = s[key];
   // kurze Einblendungen hängen an Timern, die es nach dem Neustart nicht mehr gibt
-  state.show = { ...structuredClone(NEUES_SPIEL.show), ...s.show, goal: null, card: null, sevenm: null, sub: null, slomo: null, scorebugIntro: false };
+  state.show = { ...structuredClone(NEUES_SPIEL.show), ...s.show, goal: null, card: null, sevenm: null, sub: null, scorebugIntro: false };
   if (age > KURZER_AUSFALL_MS) {
     const c = state.clock;
     if (c.running) state.clock = { ...c, baseMs: c.baseMs + (saved.savedAt - c.startedAt), running: false, startedAt: null };
@@ -317,14 +314,6 @@ app.get("/api/goal/:team{/:mode}", (req, res) => {
   }
   ok(res, { score: state.score });
 });
-// Slomo-Trenner: kurzer Übergangs-Stinger vor/nach einer Zeitlupen-Wiederholung (reine Deko, kein eigener Zustand nötig)
-app.get("/api/slomo", (req, res) => {
-  state.show.slomo = { id: slomoSeq++ };
-  clearTimeout(slomoTimer);
-  slomoTimer = setTimeout(() => { state.show.slomo = null; broadcast(); }, SLOMO_MS);
-  ok(res);
-});
-
 // 7-Meter verfehlt/gehalten (ohne Tor)
 app.get("/api/sevenm/miss", (req, res) => {
   showSevenm(state.select.team, selected(), "verfehlt");
@@ -740,10 +729,9 @@ app.get("/api/hide-all", (req, res) => {
   clearTimeout(cardTimer);
   clearTimeout(sevenmTimer);
   clearTimeout(subTimer);
-  clearTimeout(slomoTimer);
   Object.assign(state.show, {
     scorebug: false, scorebugIntro: false, lineupH: false, lineupA: false, referees: false,
-    lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null, slomo: null,
+    lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null,
     sub: null, fulltime: null, results: null, social: null, statkarte: null,
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
     emptygoal: { H: false, A: false }, passiv: null,
@@ -755,7 +743,7 @@ app.get("/api/hide-all", (req, res) => {
 
 // Neues Spiel: alles auf Anfang (der Hashtag bleibt). Ein Neustart allein setzt nichts mehr zurück.
 app.get("/api/game/new", (req, res) => {
-  [scorebugIntroTimer, goalTimer, cardTimer, sevenmTimer, subTimer, slomoTimer].forEach(clearTimeout);
+  [scorebugIntroTimer, goalTimer, cardTimer, sevenmTimer, subTimer].forEach(clearTimeout);
   const n = Number(data.match.timeouts_je_team || 3);
   Object.assign(state, structuredClone(NEUES_SPIEL), { hashtag: state.hashtag, timeouts: { H: n, A: n } });
   pendingOut = null;

@@ -27,7 +27,7 @@ Die unterste Reihe ist auf jeder Seite gleich: Seitenwechsel und ALLES AUS (0,6 
 
 | Nr | Seite | Inhalt |
 |---|---|---|
-| 1 | Spiel | Spielstand, Uhr, Halbzeit setzen (1 s halten), Scorebug, Slomo, Timeout, leeres Tor |
+| 1 | Spiel | Spielstand, Uhr, Halbzeit setzen (1 s halten), Scorebug, Timeout, leeres Tor |
 | 2 / 3 | Heim / Gast | 16 Spieler; Tor, 7M-Tor, 2 Minuten, Gelb, Rot, Bauchbinden |
 | 4 | Bauchbinden | Kommentator, Experte, Reporter, Schiedsrichter, 16 Presets aus Grist |
 | 5 | Grafik | Aufstellungen, Tore der letzten Minuten, aus Grist: 4 Social, 8 Ergebnisse, 8 Statistikkarten; Grist neu laden |

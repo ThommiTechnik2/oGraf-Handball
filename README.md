@@ -32,7 +32,7 @@ Ohne `PORT` startet der Server auf 3000. Dieser Port ist hier durch die oGraf-Re
 - **Spieler:** Aufstellung, Vorstellung, Wechsel, Statistikkarten
 - **Bauchbinden:** Spieler, Kommentator, Experte, Reporter, Schiedsrichter, freie Einträge aus Grist
 - **Vollbild:** Halbzeit- und Endstand, Halbzeit- und Endstatistik, Top-Torschützen, Tor-Verteilung, Angriffsauswertung
-- **Weitere:** Ergebnisse, Social, Slomo-Trenner
+- **Weitere:** Ergebnisse, Social
 
 ## Handball-Regeln – Eckpunkte fürs Datenmodell
 

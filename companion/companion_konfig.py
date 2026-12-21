@@ -185,7 +185,7 @@ def seite_spiel():
          api("UHR\\n−1 min", "clock/adjust/-60"), api("UHR\\n+1 min", "clock/adjust/60"),
          api("1. HZ\\nSETZEN\\n(halten)", "clock/half/1", "weg", halten=1000),
          api("2. HZ\\nSETZEN\\n(halten)", "clock/half/2", "weg", halten=1000)],
-        [api("SCORE-\\nBUG", "show/scorebug/toggle", an=zeigt("scorebug")), api("SLOMO", "slomo", an=zeigt("slomo")),
+        [api("SCORE-\\nBUG", "show/scorebug/toggle", an=zeigt("scorebug")), None,
          timeout("H"), timeout("A"),
          api("TIMEOUT\\nSTATISTIK", "show/timeout-stats/toggle", an=zeigt("timeoutStats")),
          streifen("LETZTES\\nTOR", "show/last-goal/toggle", "lastgoal"),

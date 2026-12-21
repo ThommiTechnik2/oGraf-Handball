@@ -196,15 +196,6 @@
   .pc-stat b { display: block; font-size: 30px; font-weight: 900; }
   .pc-stat span { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #b9bdc7; }
 
-  /* ---------------------------------------------------------- Slomo-Trenner */
-  .slomo-wrap { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-  .slomo-bar { position: absolute; inset: 0; background: var(--grad); transform: translateX(-100%); }
-  .slomo-text { position: absolute; top: 50%; left: 50%; font-size: 130px; font-weight: 900; letter-spacing: .05em; color: #fff; text-transform: uppercase; opacity: 0; transform: translate(-50%, -50%) scale(.8); text-shadow: 0 10px 40px rgba(0,0,0,.5); }
-  .slomo-wrap.run .slomo-bar { animation: slomoSweep 1.3s cubic-bezier(.65,0,.35,1); }
-  .slomo-wrap.run .slomo-text { animation: slomoTextFade 1.3s ease; }
-  @keyframes slomoSweep { 0% { transform: translateX(-100%); } 30% { transform: translateX(0); } 70% { transform: translateX(0); } 100% { transform: translateX(100%); } }
-  @keyframes slomoTextFade { 0%, 25% { opacity: 0; transform: translate(-50%, -50%) scale(.8); } 35%, 65% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
-
   /* ---------------------------------------------------------- Spielerstatistik-Karte */
   .statcard { position: absolute; left: 48px; top: 220px; width: 460px; border-radius: 12px; overflow: hidden; opacity: 0; transform: translateX(-24px); transition: opacity .25s ease, transform .25s ease; box-shadow: 0 10px 34px rgba(0,0,0,.4); }
   .statcard.show { opacity: 1; transform: translateX(0); }
@@ -473,11 +464,6 @@
 
   <div id="social" class="social"><div class="social-in" id="socialIn"></div></div>
 
-  <div id="slomo" class="slomo-wrap">
-    <div class="slomo-bar"></div>
-    <div class="slomo-text">Zeitlupe</div>
-  </div>
-
 <script>
   const el = (id) => document.getElementById(id);
   const pad2 = (n) => String(n).padStart(2, "0");
@@ -584,7 +570,6 @@
     renderSub(state);
     renderPlayer(state);
     renderShootout(state);
-    renderSlomo(state);
   }
 
   // Konter / Paraden / Zeit seit letztem Tor: weißer Streifen im selben Schacht wie Tor/Karte (nur einer gleichzeitig)
@@ -979,18 +964,6 @@
     el("pcStats").innerHTML = stats.map(([l, v]) => `<div class="pc-stat"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
   }
 
-  let lastSlomoId = null;
-  function renderSlomo(state) {
-    const s = state.show.slomo;
-    if (s && s.id !== lastSlomoId) {
-      lastSlomoId = s.id;
-      const w = el("slomo");
-      w.classList.remove("run");
-      void w.offsetWidth; // Reflow erzwingen, damit die CSS-Animation erneut startet
-      w.classList.add("run");
-    }
-  }
-
   function renderReferees(state) {
     const { data, show } = state;
     const m = data.match || {};
@@ -1075,7 +1048,6 @@
   // danach schickt der Server sofort den aktuellen Zustand.
   function connect() {
     const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-    ws.onopen = () => { lastSlomoId = null; }; // die Slomo-Nummern beginnen nach einem Server-Neustart wieder bei 1
     ws.onmessage = (ev) => { lastState = JSON.parse(ev.data).state; syncClock(lastState.clock); render(lastState); };
     ws.onclose = () => setTimeout(connect, 1000);
   }
