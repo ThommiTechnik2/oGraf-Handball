@@ -41,7 +41,8 @@ Farben: hellrot = auf Sendung, orange = an, aber unsichtbar (meist ist der Score
 **Tor mit Schütze:** Teamseite → Spieler → TOR. Beim Wechsel auf eine Teamseite ist immer der erste Spieler gewählt.
 KORREKTUR +1 auf der Seite Spiel ändert nur die Zahl, ohne Namen und ohne Statistik.
 
-**Vorstellung (Seite 8):** Spieler → VORSTELLUNG, nochmal drücken blendet aus. Mit einem anderen Spieler wechselt die Grafik direkt.
+**Vorstellung (Seite 8):** Spieler → VORSTELLUNG, nochmal drücken blendet aus. Solange sie offen ist, wechselt sie mit jedem gewählten Spieler,
+auch wenn man ihn auf Seite 2, 3 oder 9 wählt. TEAM ▶ allein ändert sie nicht, erst der nächste Spieler.
 
 **Streifen unter dem Spielstand:** Konter, Paraden, letztes Tor und Tore letzte Minuten lösen sich gegenseitig ab und brauchen den Scorebug.
 

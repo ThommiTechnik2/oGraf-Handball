@@ -389,6 +389,7 @@ app.get("/api/select/step/:delta", (req, res) => {
   state.select.index += d;
   selected();
   picked = true;
+  if (state.show.player) vorstellen(); // offene Vorstellung geht mit; ein blosser Teamwechsel ändert sie nicht
   ok(res);
 });
 app.get("/api/select/nr/:team/:nr", (req, res) => {
@@ -397,6 +398,7 @@ app.get("/api/select/nr/:team/:nr", (req, res) => {
   if (idx < 0) return bad(res, "Spieler nicht gefunden");
   state.select = { team: t, index: idx };
   picked = true;
+  if (state.show.player) vorstellen(); // offene Vorstellung geht mit; ein blosser Teamwechsel ändert sie nicht
   ok(res);
 });
 
@@ -534,13 +536,16 @@ app.get("/api/lowerthird/preset/:id{/:mode}", (req, res) => lowerthird(req, res,
 app.get("/api/lowerthird/:kind{/:mode}", (req, res) => lowerthird(req, res, req.params.kind, null, req.params.mode));
 app.get("/api/lowerthird-off", (req, res) => { state.show.lowerthird = null; ok(res); });
 
-// Spielervorstellung (gewählter Spieler, großes Insert)
+// Spielervorstellung (gewählter Spieler, großes Insert). Bleibt offen und folgt der Spielerwahl, bis man sie ausschaltet
+function vorstellen() {
+  const p = selected();
+  if (p) state.show.player = { ...p, teamName: state.select.team === "H" ? data.match.team_home : data.match.team_away };
+  return !!p;
+}
 app.get("/api/player{/:mode}", (req, res) => {
   const mode = req.params.mode || "toggle";
-  const p = selected();
   if (mode === "off" || (mode === "toggle" && state.show.player)) state.show.player = null;
-  else if (p) state.show.player = { ...p, teamName: state.select.team === "H" ? data.match.team_home : data.match.team_away };
-  else return bad(res, "kein Spieler gewählt");
+  else if (!vorstellen()) return bad(res, "kein Spieler gewählt");
   ok(res);
 });
 

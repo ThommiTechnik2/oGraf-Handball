@@ -254,16 +254,13 @@ def seite_spielergrafik():
         url = t_ausdruck("${" + f"{bedingung} ? '{ja}' : '{nein}'" + "}")
         return taste(t_ausdruck(text), [get(url, True)], farbe, rueckmeldung, ausdruck=True)
 
-    vorgestellt = (f"{zeigt('player')} && {j('show.player.team')} == {team}"
-                   f" && {j('show.player.nr')} == {j('select.player.nr')}")
     # REIN wirkt erst, wenn nach RAUS ein anderer Spieler gewählt ist
     bereit = f"bool({raus}) && {raus} != {label}"
     anderes = "${" + f"{team} == 'H' ? {kurz('A')} : {kurz('H')}" + "}"
     return baue_seite(SPIELERGRAFIK, "HB Spieler-Grafik", [
         [spieler(i) for i in range(8)],
         [spieler(i) for i in range(8, 16)],
-        [wahl("VORSTEL-\\nLUNG\\n" + GEWAEHLT, vorgestellt, "/api/player/off", "/api/player/on", "befehl",
-              [farbe_wenn(vorgestellt, "onair")]),
+        [api(t_ausdruck("VORSTEL-\\nLUNG\\n" + GEWAEHLT), "player/toggle", an=zeigt("player"), ausdruck=True),
          api("VORSTEL-\\nLUNG AUS", "player/off", "weg", zeigt("player")),
          api(t_ausdruck("WECHSEL\\nRAUS\\n${" + f"{raus} || {label} || '–'" + "}"), "sub/out", "befehl", ausdruck=True),
          wahl("WECHSEL\\nREIN\\n${" + f"{bereit} ? {label} : '–'" + "}", bereit, "/api/sub/confirm", NICHTS, "weg",
