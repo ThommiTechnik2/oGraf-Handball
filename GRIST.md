@@ -47,8 +47,8 @@ Vorhandene Tabellen werden nie überschrieben oder ergänzt. Zum Neuanlegen: Tab
 | Spieler | eine Zeile pro Spieler (Team H/A, Nr, Name, Position, Start-Sieben, Kapitän, Foto, Stats, 7m, Zeitstrafen) |
 | Staff | Trainer und weitere Personen |
 | Bauchbinden | Presets mit 1–4 Namen/Funktionen + optional Logo |
-| Ergebnisse | Ergebnis-Tabellen fürs Grafik-Einblenden |
-| Social | Social-Media-Einblendungen |
+| Ergebnisse | Ergebnis-Tabellen, eine Zeile pro Spiel; Zeilen mit gleicher ID bilden eine Tabelle, ohne Tore erscheint „–:–“ |
+| Social | Social-Balken, 1–2 Zeilen; Icon: `web`, `instagram`, `video`, `mail`, `hashtag` oder Bilddatei in `data/` bzw. URL |
 | Automatik | Regeln: Grafik bei bestimmter Spielminute ein-/ausblenden |
 
 ## Spalten in `Spieler`

@@ -126,6 +126,15 @@
   .bb-sub { background: #fff; color: #111; font-weight: 800; font-size: 12px; letter-spacing: .1em; padding: 5px 16px; border-radius: 0 0 8px 8px; text-transform: uppercase; }
   .bb-stat { position: absolute; left: 20px; top: calc(100% + 24px); background: #000; color: #fff; font-size: 15px; font-weight: 700; padding: 6px 18px; border-radius: 8px; white-space: nowrap; }
 
+  /* ---------------------------------------------------------- Social-Balken: Bauchbinden-Stil, rechts unten */
+  .social { position: absolute; right: 64px; bottom: 90px; border-radius: 12px; padding: 3px; background: var(--grad); opacity: 0; transform: translateY(14px); transition: opacity .25s ease, transform .25s ease; }
+  .social.show { opacity: 1; transform: translateY(0); }
+  .social-in { background: #000; color: #fff; border-radius: 9px; padding: 12px 28px; }
+  .social-line { display: flex; align-items: center; gap: 14px; font-size: 24px; font-weight: 800; line-height: 36px; white-space: nowrap; }
+  .social-line + .social-line { font-size: 19px; font-weight: 600; line-height: 30px; }
+  .social-line svg, .social-line img { width: 28px; height: 28px; flex: none; object-fit: contain; }
+  .social-line svg { fill: none; stroke: #22d3ee; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
   /* ---------------------------------------------------------- Slomo-Trenner */
   .slomo-wrap { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .slomo-bar { position: absolute; inset: 0; background: var(--grad); transform: translateX(-100%); }
@@ -189,6 +198,15 @@
   .scorer-row .nr { font-size: 22px; font-weight: 900; min-width: 32px; }
   .scorer-row .name { flex: 1; font-size: 19px; } .scorer-row .name b { font-weight: 800; }
   .scorer-row .goals { background: #fff; color: #111; font-weight: 800; font-size: 16px; border-radius: 14px; padding: 4px 16px; }
+
+  /* Ergebnis-Tabelle (Grist: Ergebnisse) */
+  .res-row { display: flex; align-items: center; gap: 26px; background: #20222c; border-radius: 10px; padding: 9px 26px; margin-top: 8px; font-size: 24px; font-weight: 700; }
+  .res-row:first-child { margin-top: 0; }
+  .res-row .res-team { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res-row .res-home { text-align: right; }
+  .res-row .res-score { min-width: 130px; text-align: center; background: #fff; color: #111; font-weight: 900; border-radius: 18px; padding: 4px 18px; font-variant-numeric: tabular-nums; }
+  .res-row .res-score.open { background: rgba(255,255,255,.14); color: #cfd2d8; }
+  .res-many .res-row { padding: 4px 26px; margin-top: 6px; font-size: 20px; }
 
   .timeline { position: relative; padding-left: 70px; }
   .timeline .tl-axis { display: flex; justify-content: space-between; border-bottom: 2px solid #3a3e4a; padding-bottom: 10px; margin-bottom: 4px; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #9aa0ad; }
@@ -359,6 +377,17 @@
     </div>
   </div>
 
+  <div id="resultsCard" class="bigcard">
+    <div class="bc-header single">
+      <span class="bc-flag hidden" id="resLogo"></span>
+      <span class="bc-team" id="resTitle"></span>
+    </div>
+    <div class="bc-pill-row" style="justify-content:flex-start;padding-left:46px"><span class="bc-pill">Ergebnisse</span></div>
+    <div class="bc-body" id="resBody"></div>
+  </div>
+
+  <div id="social" class="social"><div class="social-in" id="socialIn"></div></div>
+
   <div id="slomo" class="slomo-wrap">
     <div class="slomo-bar"></div>
     <div class="slomo-text">Zeitlupe</div>
@@ -368,6 +397,8 @@
   const el = (id) => document.getElementById(id);
   const pad2 = (n) => String(n).padStart(2, "0");
   const fmtClock = (ms) => { const s = Math.floor(ms / 1000); return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; };
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   // Vereinslogo (Design.logo_home/logo_away), sonst farbiger Kreis mit Kürzel (Trikotfarbe aus Design.home_color/away_color)
   const logoUrl = (v) => (v ? (/^https?:\/\//i.test(v) ? v : `/media/${v}`) : "");
@@ -454,6 +485,8 @@
     renderTopscorers(state);
     renderGoalTimeline(state);
     renderAttackChart(state);
+    renderResults(state);
+    renderSocial(state);
     renderSlomo(state);
   }
 
@@ -740,6 +773,46 @@
       pill.textContent = val || "–";
       fan.appendChild(pill);
     });
+  }
+
+  // Ergebnis-Tabelle: alle Zeilen einer ID aus Grist (Ergebnisse); ohne Tore wird das Spiel als offen gezeigt
+  function renderResults(state) {
+    const item = state.show.results;
+    el("resultsCard").classList.toggle("show", !!item);
+    if (!item) return;
+    el("resTitle").textContent = item.title || item.id;
+    el("resLogo").classList.toggle("hidden", !item.logo);
+    if (item.logo) setCrest(el("resLogo"), "", "", item.logo);
+    const has = (v) => v !== null && v !== undefined && String(v).trim() !== "";
+    el("resBody").classList.toggle("res-many", item.rows.length > 9);
+    el("resBody").innerHTML = item.rows.map((r) => {
+      const played = has(r.h) && has(r.a);
+      return `<div class="res-row"><span class="res-team res-home">${esc(r.home)}</span><span class="res-score${played ? "" : " open"}">${played ? `${esc(r.h)}:${esc(r.a)}` : "–:–"}</span><span class="res-team">${esc(r.away)}</span></div>`;
+    }).join("");
+  }
+
+  // Social-Balken: 1–2 Zeilen. Icon = Name aus SOCIAL_ICONS oder Bilddatei (Pfad in data/ bzw. URL)
+  const SOCIAL_ICONS = {
+    web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7h.01"/>',
+    video: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    hashtag: '<path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/>',
+  };
+  function socialIcon(icon, text) {
+    const name = icon.trim();
+    if (name.toLowerCase() === "hashtag" && text.trim().startsWith("#")) return ""; // sonst stünde das # doppelt
+    const svg = SOCIAL_ICONS[name.toLowerCase()];
+    if (svg) return `<svg viewBox="0 0 24 24">${svg}</svg>`;
+    return /[./]/.test(name) ? `<img src="${esc(logoUrl(name))}" alt="">` : "";
+  }
+  function renderSocial(state) {
+    const item = state.show.social;
+    el("social").classList.toggle("show", !!item);
+    if (!item) return;
+    const html = [[item.t1, item.i1], [item.t2, item.i2]].filter(([t]) => t.trim())
+      .map(([t, i]) => `<div class="social-line">${socialIcon(i, t)}<span>${esc(t)}</span></div>`).join("");
+    if (el("socialIn").dataset.html !== html) { el("socialIn").dataset.html = html; el("socialIn").innerHTML = html; }
   }
 
   let lastSlomoId = null;
