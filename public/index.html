@@ -127,13 +127,18 @@
   .bb-flag { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 30px; padding: 5px 20px 5px 5px; font-weight: 800; font-size: 20px; color: #111; position: relative; z-index: 2; margin-right: -16px; border: 3px solid transparent; background-image: linear-gradient(#fff,#fff), var(--grad); background-origin: border-box; background-clip: padding-box, border-box; }
   .bb-flag .circ { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: #fff; }
 
-  .bb-main { background: #000; color: #fff; padding: 14px 30px 14px 36px; border-radius: 10px; font-size: 24px; white-space: nowrap; }
+  .bb-main { display: flex; position: relative; background: #000; color: #fff; padding: 14px 30px 14px 36px; border-radius: 10px; font-size: 24px; white-space: nowrap; }
   .bb-main b { font-weight: 800; }
-  .bb-main .sep { color: #888; margin: 0 10px; font-weight: 400; }
+  .bb-main .sep { color: #888; margin: 0 24px; font-weight: 400; }
   .bb-main.noflag { border-radius: 10px; padding-left: 26px; }
 
-  .bb-tabs { position: absolute; left: 20px; top: 100%; display: flex; gap: 6px; }
   .bb-sub { background: #fff; color: #111; font-weight: 800; font-size: 12px; letter-spacing: .1em; padding: 5px 16px; border-radius: 0 0 8px 8px; text-transform: uppercase; }
+  /* Funktion direkt unter dem jeweiligen Namen, der Text beginnt auf Höhe des Vornamens.
+     .bb-w ist unsichtbar und macht die Spalte so breit wie die Funktion, damit sich nichts überlappt. */
+  .bb-col { display: flex; flex-direction: column; }
+  .bb-col .bb-w { height: 0; overflow: hidden; visibility: hidden; }
+  .bb-col .bb-sub { position: absolute; top: 100%; margin-left: -16px; }
+  .bb-col .bb-w .bb-sub { position: static; display: inline-block; margin: 0; padding: 0; }
   .bb-stat { position: absolute; left: 20px; top: calc(100% + 24px); background: #000; color: #fff; font-size: 15px; font-weight: 700; padding: 6px 18px; border-radius: 8px; white-space: nowrap; }
 
   /* ---------------------------------------------------------- Social-Balken: Bauchbinden-Stil, rechts unten */
@@ -338,13 +343,11 @@
   <div id="bbReferees" class="bb">
     <div class="bb-flag"><span class="circ" id="bbRefFlag"></span><span id="bbRefCode"></span></div>
     <div class="bb-main" id="bbRefNames"></div>
-    <div class="bb-tabs"><span class="bb-sub">Schiedsrichter</span></div>
   </div>
 
   <div id="bbLower" class="bb">
     <div class="bb-flag hidden" id="bbLowerFlagWrap"><span class="circ" id="bbLowerFlag"></span><span id="bbLowerCode"></span></div>
     <div class="bb-main" id="bbLowerNames"></div>
-    <div class="bb-tabs" id="bbLowerTabs"></div>
     <div class="bb-stat hidden" id="bbLowerStat"></div>
   </div>
 
@@ -964,14 +967,26 @@
     el("pcStats").innerHTML = stats.map(([l, v]) => `<div class="pc-stat"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
   }
 
+  // Namen einer Bauchbinde, die Funktion beginnt jeweils unter dem Vornamen.
+  // Eine gemeinsame Funktion (z. B. zwei Kommentatoren) steht nur einmal, unter dem ersten Namen.
+  function bindeHtml(cols) {
+    const name = (full) => { const parts = esc(full).trim().split(/\s+/); const last = parts.pop(); return `<span>${parts.join(" ")} <b>${last}</b></span>`; };
+    const tab = (t) => `<span class="bb-sub">${esc(t)}</span>`;
+    const gemeinsam = cols.every((c) => c.sub === cols[0].sub);
+    return cols.map((c, i) => {
+      const sub = !c.sub || (gemeinsam && i) ? "" : (gemeinsam ? "" : `<span class="bb-w">${tab(c.sub)}</span>`) + tab(c.sub);
+      return `<span class="bb-col">${name(c.name)}${sub}</span>`;
+    }).join('<span class="sep">/</span>');
+  }
+
   function renderReferees(state) {
     const { data, show } = state;
     const m = data.match || {};
     el("bbReferees").classList.toggle("show", !!show.referees);
     if (!show.referees) return;
     const names = [m.schiedsrichter1, m.schiedsrichter2].filter(Boolean);
-    const boldLast = (full) => { const parts = String(full).trim().split(/\s+/); const last = parts.pop(); return `${parts.join(" ")} <b>${last}</b>`; };
-    el("bbRefNames").innerHTML = names.map(boldLast).join('<span class="sep">/</span>') || (m.schiedsrichter ? boldLast(m.schiedsrichter) : "");
+    if (!names.length && m.schiedsrichter) names.push(m.schiedsrichter);
+    el("bbRefNames").innerHTML = bindeHtml(names.map((name) => ({ name, sub: "Schiedsrichter" })));
     const land = m.schiedsrichter_land || "";
     el("bbRefCode").textContent = land;
     el("bbRefFlag").textContent = land;
@@ -986,11 +1001,7 @@
     if (!item) return;
 
     const d = data.design || {};
-    const boldLast = (full) => { const parts = String(full).trim().split(/\s+/); const last = parts.pop(); return `${parts.join(" ")} <b>${last}</b>`; };
-    el("bbLowerNames").innerHTML = item.cols.map((c) => boldLast(c.name)).join('<span class="sep">/</span>');
-
-    const subs = [...new Set(item.cols.map((c) => c.sub).filter(Boolean))];
-    el("bbLowerTabs").innerHTML = subs.map((s) => `<span class="bb-sub">${s}</span>`).join("");
+    el("bbLowerNames").innerHTML = bindeHtml(item.cols);
 
     const wrap = el("bbLowerFlagWrap");
     if (item.team) {
@@ -1006,7 +1017,11 @@
     }
 
     const stat = el("bbLowerStat");
-    if (item.stat) { stat.textContent = item.stat; stat.classList.remove("hidden"); }
+    if (item.stat) {
+      const n = el("bbLowerNames"); // bündig zur Funktion darüber
+      stat.style.left = n.offsetLeft + parseFloat(getComputedStyle(n).paddingLeft) - 18 + "px";
+      stat.textContent = item.stat; stat.classList.remove("hidden");
+    }
     else stat.classList.add("hidden");
   }
 
