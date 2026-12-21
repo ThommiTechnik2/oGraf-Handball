@@ -454,26 +454,28 @@ app.get("/api/timeout/:team{/:mode}", (req, res) => {
   ok(res, { timeouts: state.timeouts });
 });
 const TIMEOUTSTAT_KEYS = ["shooting", "turnovers", "suspensions", "duration", "nineM", "otherclear", "attackeff"];
-app.get("/api/timeoutstats/:key/:team/:value", (req, res) => {
-  const { key, value } = req.params;
+// Ohne Wert (leeres Feld in der Steuerung) gilt die Zeile wieder als nicht gesetzt, ebenso bei der Angriffsauswertung
+const freitext = (v) => String(v ?? "").trim();
+app.get("/api/timeoutstats/:key/:team{/:value}", (req, res) => {
+  const { key } = req.params;
   if (!TIMEOUTSTAT_KEYS.includes(key)) return bad(res, "unbekannte Statistik-Zeile");
   const t = teamOf(req.params.team);
-  state.timeoutStatRows[key][t] = value;
+  state.timeoutStatRows[key][t] = freitext(req.params.value);
   ok(res, { timeoutStatRows: state.timeoutStatRows });
 });
 // Angriffsauswertung (Attack Chart): 7-M-Wurf/Durchbruch/Distanzwurf + 7 Zonen von links nach rechts, alles Freitext von Hand
 const ATTACKCHART_FIELDS = ["sevenm", "breakthrough", "longdistance"];
-app.get("/api/attackchart/:team/field/:key/:value", (req, res) => {
+app.get("/api/attackchart/:team/field/:key{/:value}", (req, res) => {
   const t = teamOf(req.params.team);
   if (!ATTACKCHART_FIELDS.includes(req.params.key)) return bad(res, "unbekanntes Feld");
-  state.attackChart[t][req.params.key] = req.params.value;
+  state.attackChart[t][req.params.key] = freitext(req.params.value);
   ok(res, { attackChart: state.attackChart });
 });
-app.get("/api/attackchart/:team/zone/:idx/:value", (req, res) => {
+app.get("/api/attackchart/:team/zone/:idx{/:value}", (req, res) => {
   const t = teamOf(req.params.team);
   const idx = Number(req.params.idx);
   if (!(idx >= 0 && idx < 7)) return bad(res, "Zone muss 0–6 sein");
-  state.attackChart[t].zones[idx] = req.params.value;
+  state.attackChart[t].zones[idx] = freitext(req.params.value);
   ok(res, { attackChart: state.attackChart });
 });
 app.get("/api/attackchart/:team/show{/:mode}", (req, res) => {

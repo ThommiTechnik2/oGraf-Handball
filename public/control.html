@@ -324,6 +324,10 @@ function render(st) {
   if (sig !== built) { built = sig; build(st); }
   buildToStats(st);
   buildAcFields(st);
+  // Felder dem Server nachführen (z. B. nach "Neues Spiel"), ausser dem, in dem gerade getippt wird
+  const nach = (inp, v) => { if (document.activeElement !== inp && inp.value !== v) inp.value = v; };
+  document.querySelectorAll("input[data-tsk]").forEach((i) => nach(i, st.timeoutStatRows[i.dataset.tsk][i.dataset.tst]));
+  document.querySelectorAll("input[data-ack]").forEach((i) => { const ac = st.attackChart[i.dataset.act]; nach(i, i.dataset.ack === "zone" ? ac.zones[i.dataset.ackey] : ac[i.dataset.ackey]); });
   const sh = st.show, active = {
     scorebug: sh.scorebug, lineupH: sh.lineupH, lineupA: sh.lineupA, referees: sh.referees, player: sh.player, card: sh.card, sub: sh.sub, sevenm: sh.sevenm,
     "to-h": sh.timeout && sh.timeout.team === "H", "to-a": sh.timeout && sh.timeout.team === "A",
