@@ -92,11 +92,15 @@ let scorebugIntroTimer = null;
 let introPending = false; // true nach "Halbzeit setzen", bis zum nächsten Anpfiff (Start) – dann kurz Runde + Spielort zeigen
 let goalTimer = null;
 let cardTimer = null;
+let sevenmTimer = null;
+let subTimer = null;
 let slomoTimer = null;
 let slomoSeq = 1;
 const SCOREBUG_INTRO_MS = 6000; // Runde + Spielort so lange mit anzeigen, danach nur noch der kompakte Scorebug
 const GOAL_INSERT_MS = 4000; // Torschütze-Zeile so lange unter dem Scorebug einblenden
 const CARD_INSERT_MS = 4500; // Karten-Zeile so lange unter dem Scorebug einblenden (Original: ca. 4 s)
+const SEVENM_INSERT_MS = 4000; // 7-Meter-Zeile so lange unter dem Scorebug einblenden
+const SUB_INSERT_MS = 8000; // Wechsel-Karte so lange nach dem letzten Wechsel stehen lassen
 const SLOMO_MS = 1300; // Dauer des Slomo-Trenners (Animation läuft clientseitig in derselben Zeit ab)
 
 const nowMs = () => Date.now();
@@ -138,7 +142,7 @@ function loadState() {
   const s = saved.state;
   for (const key of Object.keys(state)) if (s[key] !== undefined) state[key] = s[key];
   // kurze Einblendungen hängen an Timern, die es nach dem Neustart nicht mehr gibt
-  state.show = { ...structuredClone(NEUES_SPIEL.show), ...s.show, goal: null, card: null, slomo: null, scorebugIntro: false };
+  state.show = { ...structuredClone(NEUES_SPIEL.show), ...s.show, goal: null, card: null, sevenm: null, sub: null, slomo: null, scorebugIntro: false };
   if (age > KURZER_AUSFALL_MS) {
     const c = state.clock;
     if (c.running) state.clock = { ...c, baseMs: c.baseMs + (saved.savedAt - c.startedAt), running: false, startedAt: null };
@@ -263,6 +267,13 @@ app.get("/api/score/:team/:delta", (req, res) => {
 });
 app.get("/api/score/reset", (req, res) => { state.score = { H: 0, A: 0 }; state.events = state.events.filter((e) => e.type !== "goal"); ok(res); });
 
+// 7-Meter-Zeile einblenden, geht von selbst wieder weg
+function showSevenm(team, p, result) {
+  state.show.sevenm = { team, nr: p ? p.nr : null, first: p ? p.first : "", name: p ? p.last : "", result };
+  clearTimeout(sevenmTimer);
+  sevenmTimer = setTimeout(() => { state.show.sevenm = null; broadcast(); }, SEVENM_INSERT_MS);
+}
+
 // Tor mit Torschütze (gewählter Spieler, wenn aus dem Team) – regulär, per 7-Meter, oder zurücknehmen
 app.get("/api/goal/:team{/:mode}", (req, res) => {
   const t = teamOf(req.params.team);
@@ -277,7 +288,7 @@ app.get("/api/goal/:team{/:mode}", (req, res) => {
   state.score[t] += 1;
   state.lastGoalAtMs[t] = clockMs();
   state.events.push({ type: "goal", team: t, nr: p ? p.nr : null, name: p ? p.last : "", minute: clockLabel(), sevenm });
-  if (sevenm) { state.show.sevenm = { team: t, nr: p ? p.nr : null, name: p ? p.last : "", result: "tor" }; }
+  if (sevenm) showSevenm(t, p, "tor");
   if (p) {
     const count = state.events.filter((e) => e.type === "goal" && e.team === t && e.nr === p.nr).length;
     state.show.goal = { team: t, nr: p.nr, first: p.first, name: p.last, count };
@@ -296,11 +307,10 @@ app.get("/api/slomo", (req, res) => {
 
 // 7-Meter verfehlt/gehalten (ohne Tor)
 app.get("/api/sevenm/miss", (req, res) => {
-  const p = selected();
-  state.show.sevenm = { team: state.select.team, nr: p ? p.nr : null, name: p ? p.last : "", result: "verfehlt" };
+  showSevenm(state.select.team, selected(), "verfehlt");
   ok(res);
 });
-app.get("/api/sevenm/off", (req, res) => { state.show.sevenm = null; ok(res); });
+app.get("/api/sevenm/off", (req, res) => { clearTimeout(sevenmTimer); state.show.sevenm = null; ok(res); });
 
 // Uhr (2 x Halbzeit, Länge aus Spiel.halbzeit_min, Standard 30)
 app.get("/api/clock/start", (req, res) => {
@@ -602,11 +612,13 @@ app.get("/api/sub/confirm", (req, res) => {
   state.events.push({ type: "sub", team: pendingOut.team, minute, ...pair });
   if (cur && cur.team === pendingOut.team) state.show.sub = { ...cur, pairs: [...cur.pairs, pair], run: cur.run + 1 };
   else state.show.sub = { team: pendingOut.team, minute, pairs: [pair], run: (cur ? cur.run : 0) + 1 };
+  clearTimeout(subTimer);
+  subTimer = setTimeout(() => { state.show.sub = null; broadcast(); }, SUB_INSERT_MS);
   pendingOut = null;
   ok(res, { sub: state.show.sub });
 });
 app.get("/api/sub/cancel", (req, res) => { pendingOut = null; ok(res); });
-app.get("/api/sub/hide", (req, res) => { state.show.sub = null; ok(res); });
+app.get("/api/sub/hide", (req, res) => { clearTimeout(subTimer); state.show.sub = null; ok(res); });
 
 // Endstand / Halbzeit: fulltime/final | fulltime/half | fulltime/off
 app.get("/api/fulltime{/:mode}", (req, res) => {
@@ -636,6 +648,8 @@ app.get("/api/hide-all", (req, res) => {
   clearTimeout(scorebugIntroTimer);
   clearTimeout(goalTimer);
   clearTimeout(cardTimer);
+  clearTimeout(sevenmTimer);
+  clearTimeout(subTimer);
   clearTimeout(slomoTimer);
   Object.assign(state.show, {
     scorebug: false, scorebugIntro: false, lineupH: false, lineupA: false, referees: false,
@@ -651,7 +665,7 @@ app.get("/api/hide-all", (req, res) => {
 
 // Neues Spiel: alles auf Anfang (der Hashtag bleibt). Ein Neustart allein setzt nichts mehr zurück.
 app.get("/api/game/new", (req, res) => {
-  [scorebugIntroTimer, goalTimer, cardTimer, slomoTimer].forEach(clearTimeout);
+  [scorebugIntroTimer, goalTimer, cardTimer, sevenmTimer, subTimer, slomoTimer].forEach(clearTimeout);
   const n = Number(data.match.timeouts_je_team || 3);
   Object.assign(state, structuredClone(NEUES_SPIEL), { hashtag: state.hashtag, timeouts: { H: n, A: n } });
   pendingOut = null;

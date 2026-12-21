@@ -51,6 +51,8 @@
   .cardline .swatch.yellow { background: #f2c200; }
   .cardline .swatch.red { background: #e5202c; }
 
+  .goalline .miss { color: #ff8a93; }
+
   /* Konter / Paraden / Zeit seit letztem Tor: weißer Streifen im selben Einblend-Schacht wie Tor/Karte */
   .substat, .timeoutstats { display: flex; flex-direction: column; margin-top: 8px; background: #fff; border-radius: 8px; overflow: hidden; transform: translateY(-120%); opacity: 0; transition: transform .28s ease, opacity .2s ease; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
   .substat.hidden, .timeoutstats.hidden { display: none; }
@@ -139,6 +141,37 @@
   .social-line + .social-line { font-size: 19px; font-weight: 600; line-height: 30px; }
   .social-line svg, .social-line img { width: 28px; height: 28px; flex: none; object-fit: contain; }
   .social-line svg { fill: none; stroke: #22d3ee; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------------------------------------------------------- Wechsel: Karte rechts unten, rückt über den Social-Balken */
+  .subcard { position: absolute; right: 64px; bottom: 90px; min-width: 380px; border-radius: 12px; overflow: hidden; opacity: 0; transform: translateX(24px); transition: opacity .25s ease, transform .25s ease, bottom .25s ease; box-shadow: 0 10px 34px rgba(0,0,0,.4); }
+  .subcard.show { opacity: 1; transform: translateX(0); }
+  .subcard.raised { bottom: 204px; }
+  .sub-head { background: #fff; color: #111; display: flex; align-items: center; gap: 12px; padding: 9px 18px; font-size: 20px; font-weight: 800; }
+  .sub-head .sub-tag { margin-left: auto; background: var(--grad); color: #fff; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; padding: 5px 16px; border-radius: 13px; }
+  .sub-body { background: #15161c; color: #fff; padding: 8px 18px 10px; }
+  .sub-pair + .sub-pair { border-top: 1px solid rgba(255,255,255,.14); margin-top: 6px; padding-top: 6px; }
+  .sub-row { display: flex; align-items: center; gap: 12px; font-size: 22px; line-height: 34px; white-space: nowrap; transition: opacity .3s ease; }
+  .sub-row .nr { min-width: 32px; font-weight: 900; text-align: right; }
+  .sub-row .arrow { font-size: 15px; width: 18px; text-align: center; }
+  .sub-row.out { color: #b9bdc7; } .sub-row.out .arrow { color: #e5202c; }
+  .sub-row.in { font-weight: 800; } .sub-row.in .arrow { color: #2fc46b; }
+  .sub-row.wait { opacity: 0; }
+
+  /* ---------------------------------------------------------- Spieler-Vorstellung: große Karte links */
+  .playercard { position: absolute; left: 64px; bottom: 170px; display: flex; min-width: 640px; border-radius: 14px; overflow: hidden; opacity: 0; transform: translateX(-24px); transition: opacity .3s ease, transform .3s ease; box-shadow: 0 16px 50px rgba(0,0,0,.5); }
+  .playercard.show { opacity: 1; transform: translateX(0); }
+  .pc-photo { width: 230px; min-height: 260px; background: #2b2e32 center top / cover no-repeat; }
+  .pc-main { flex: 1; display: flex; flex-direction: column; background: #15161c; }
+  .pc-head { background: #fff; color: #111; display: flex; align-items: center; gap: 24px; padding: 20px 34px 16px; }
+  .pc-nr { font-size: 76px; font-weight: 900; line-height: 1; }
+  .pc-first { font-size: 26px; line-height: 30px; }
+  .pc-last { font-size: 42px; font-weight: 900; line-height: 44px; white-space: nowrap; }
+  .pc-pos { background: var(--grad); color: #fff; font-size: 17px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 7px 34px; }
+  .pc-team { display: flex; align-items: center; gap: 12px; color: #fff; font-size: 22px; font-weight: 700; padding: 16px 34px; }
+  .pc-stats { display: flex; gap: 12px; padding: 0 34px 22px; }
+  .pc-stat { flex: 1; background: rgba(255,255,255,.07); color: #fff; border-radius: 10px; padding: 9px 14px; text-align: center; }
+  .pc-stat b { display: block; font-size: 30px; font-weight: 900; }
+  .pc-stat span { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #b9bdc7; }
 
   /* ---------------------------------------------------------- Slomo-Trenner */
   .slomo-wrap { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -259,6 +292,7 @@
       <div class="insert-clip">
         <div class="goalline hidden" id="goalline"></div>
         <div class="cardline hidden" id="cardline"></div>
+        <div class="goalline hidden" id="sevenmline"></div>
         <div class="substat hidden" id="substat"></div>
       </div>
       <div class="insert-clip up">
@@ -392,6 +426,21 @@
     <div class="bc-body" id="resBody"></div>
   </div>
 
+  <div id="subcard" class="subcard">
+    <div class="sub-head"><span class="flag" id="subFlag"></span><span id="subTeam"></span><span class="sub-tag">Wechsel</span></div>
+    <div class="sub-body" id="subBody"></div>
+  </div>
+
+  <div id="playercard" class="playercard">
+    <div class="pc-photo hidden" id="pcPhoto"></div>
+    <div class="pc-main">
+      <div class="pc-head"><span class="pc-nr" id="pcNr"></span><div><div class="pc-first" id="pcFirst"></div><div class="pc-last" id="pcLast"></div></div></div>
+      <div class="pc-pos" id="pcPos"></div>
+      <div class="pc-team"><span class="flag" id="pcFlag"></span><span id="pcTeam"></span></div>
+      <div class="pc-stats" id="pcStats"></div>
+    </div>
+  </div>
+
   <div id="social" class="social"><div class="social-in" id="socialIn"></div></div>
 
   <div id="slomo" class="slomo-wrap">
@@ -468,7 +517,7 @@
     if (show.goal) {
       const first = show.goal.first || "";
       const last = (show.goal.name || "").toUpperCase();
-      slideInsert(el("goalline"), `<span class="gl-who"><span class="num">${show.goal.nr ?? "–"}</span>${first} <b>${last}</b></span><span class="gl-div"></span><span class="gl-tag">${show.goal.count}. Tor</span>`);
+      slideInsert(el("goalline"), `<span class="gl-who"><span class="num">${show.goal.nr ?? "–"}</span>${first} <b>${last}</b></span><span class="gl-div"></span><span class="gl-tag">${show.sevenm && show.sevenm.result === "tor" ? "7-Meter · " : ""}${show.goal.count}. Tor</span>`);
     } else slideInsert(el("goalline"), null);
 
     if (show.card) {
@@ -477,6 +526,13 @@
       const label = show.card.color === "red" ? "Rote Karte" : "Gelbe Karte";
       slideInsert(el("cardline"), `<span class="gl-who"><span class="num">${show.card.nr ?? "–"}</span>${first} <b>${last}</b></span><span class="gl-div"></span><span class="gl-tag"><span class="swatch ${show.card.color}"></span>${label}</span>`);
     } else slideInsert(el("cardline"), null);
+
+    // 7-Meter: verwandelt steht mit in der Tor-Zeile; eigene Zeile nur bei verfehlt oder ohne gewählten Schützen
+    const s7 = show.sevenm;
+    if (s7 && !show.goal && !show.card) {
+      const who = s7.name ? `<span class="num">${s7.nr ?? "–"}</span>${esc(s7.first)} <b>${esc(s7.name.toUpperCase())}</b>` : `<b>${esc((s7.team === "H" ? m.kurz_home : m.kurz_away) || (s7.team === "H" ? "HEIM" : "GAST"))}</b>`;
+      slideInsert(el("sevenmline"), `<span class="gl-who">${who}</span><span class="gl-div"></span><span class="gl-tag">7-Meter ${s7.result === "tor" ? "verwandelt" : '<span class="miss">verfehlt</span>'}</span>`);
+    } else slideInsert(el("sevenmline"), null);
 
     renderSubstat(state);
     renderTimeout(state);
@@ -493,6 +549,8 @@
     renderAttackChart(state);
     renderResults(state);
     renderSocial(state);
+    renderSub(state);
+    renderPlayer(state);
     renderSlomo(state);
   }
 
@@ -822,6 +880,51 @@
     const html = [[item.t1, item.i1], [item.t2, item.i2]].filter(([t]) => t.trim())
       .map(([t, i]) => `<div class="social-line">${socialIcon(i, t)}<span>${esc(t)}</span></div>`).join("");
     if (el("socialIn").dataset.html !== html) { el("socialIn").dataset.html = html; el("socialIn").innerHTML = html; }
+  }
+
+  // Wechsel: beim neuesten Paar zuerst RAUS, nach Design.sub_phase_ms dann REIN. Höchstens die letzten vier Paare.
+  let lastSubKey = null;
+  let subTimer = null;
+  function renderSub(state) {
+    const { show, data } = state;
+    const sub = show.sub;
+    el("subcard").classList.toggle("show", !!sub);
+    el("subcard").classList.toggle("raised", !!show.social);
+    if (!sub) { lastSubKey = null; clearTimeout(subTimer); return; }
+    const key = `${sub.team}-${sub.run}`;
+    if (key === lastSubKey) return; // jede Sekunde kommt ein Zustand: laufende Einblendung nicht neu starten
+    lastSubKey = key;
+    const m = data.match || {}, d = data.design || {}, home = sub.team === "H";
+    setCrest(el("subFlag"), (home ? m.kurz_home : m.kurz_away) || sub.team, home ? d.home_color : d.away_color, home ? d.logo_home : d.logo_away);
+    el("subTeam").textContent = (home ? m.team_home : m.team_away) || (home ? "Heim" : "Gast");
+    const pairs = sub.pairs.slice(-4);
+    const row = (p, dir, wait) => `<div class="sub-row ${dir}${wait ? " wait" : ""}"><span class="arrow">${dir === "in" ? "▲" : "▼"}</span><span class="nr">${p.nr ?? "–"}</span><span>${esc(p.name)}</span></div>`;
+    el("subBody").innerHTML = pairs.map((p, i) => `<div class="sub-pair">${row(p.out, "out")}${row(p.in, "in", i === pairs.length - 1)}</div>`).join("");
+    clearTimeout(subTimer);
+    const phase = Number(d.sub_phase_ms);
+    subTimer = setTimeout(() => el("subBody").querySelectorAll(".wait").forEach((e) => e.classList.remove("wait")), Math.min(phase >= 0 ? phase : 2000, 5000));
+  }
+
+  // Spieler-Vorstellung: Foto (Pfad in data/ oder URL) und Saisonwerte nur, wenn sie in Grist stehen
+  const POSITIONS = { TW: "Tor", GK: "Tor", RL: "Rückraum links", LB: "Rückraum links", RM: "Rückraum Mitte", CB: "Rückraum Mitte", RR: "Rückraum rechts", RB: "Rückraum rechts", LA: "Linksaußen", LW: "Linksaußen", RA: "Rechtsaußen", RW: "Rechtsaußen", KM: "Kreis", PV: "Kreis" };
+  function renderPlayer(state) {
+    const { show, data } = state;
+    const p = show.player;
+    el("playercard").classList.toggle("show", !!p);
+    if (!p) return;
+    const m = data.match || {}, d = data.design || {}, home = p.team === "H";
+    el("pcNr").textContent = p.nr ?? "";
+    el("pcFirst").textContent = p.first;
+    el("pcLast").textContent = p.last.toUpperCase();
+    el("pcPos").textContent = (POSITIONS[p.pos.trim().toUpperCase()] || p.pos) + (p.captain ? " · Kapitän" : "");
+    el("pcTeam").textContent = p.teamName || "";
+    setCrest(el("pcFlag"), (home ? m.kurz_home : m.kurz_away) || p.team, home ? d.home_color : d.away_color, home ? d.logo_home : d.logo_away);
+    el("pcPhoto").classList.toggle("hidden", !p.photo);
+    el("pcPhoto").style.backgroundImage = p.photo ? `url("${encodeURI(logoUrl(p.photo)).replace(/"/g, "%22")}")` : "";
+    const played = Number(p.games) > 0; // Grist liefert für leere Zahlenfelder 0, die nicht als Wert zeigen
+    const stats = [["Alter", Number(p.age) > 0 ? p.age : ""], ["Spiele", played ? p.games : ""], ["Tore", played ? p.goals : ""], ["7-Meter", /[1-9]/.test(p.sevenm ?? "") ? p.sevenm : ""]].filter(([, v]) => v !== null && String(v).trim() !== "");
+    el("pcStats").classList.toggle("hidden", !stats.length);
+    el("pcStats").innerHTML = stats.map(([l, v]) => `<div class="pc-stat"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
   }
 
   let lastSlomoId = null;
