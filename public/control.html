@@ -85,9 +85,9 @@
   </section>
 
   <section>
-    <h2>Leeres Tor / Gespielte Pässe</h2>
-    <div class="row"><span class="lbl" id="egH">Heim</span><button data-api="emptygoal/H/toggle" data-key="eg-h">Leeres Tor</button><button data-api="passes/H/plus">Pass +1</button><button data-api="passes/H/reset">0</button></div>
-    <div class="row"><span class="lbl" id="egA">Gast</span><button data-api="emptygoal/A/toggle" data-key="eg-a">Leeres Tor</button><button data-api="passes/A/plus">Pass +1</button><button data-api="passes/A/reset">0</button></div>
+    <h2>Leeres Tor / Passives Spiel</h2>
+    <div class="row"><span class="lbl" id="egH">Heim</span><button data-api="emptygoal/H/toggle" data-key="eg-h">Leeres Tor</button><button data-api="passiv/H/toggle" data-key="pv-h">Passiv</button><button data-api="passes/H/plus">Pass +1</button><button data-api="passes/H/reset">0</button></div>
+    <div class="row"><span class="lbl" id="egA">Gast</span><button data-api="emptygoal/A/toggle" data-key="eg-a">Leeres Tor</button><button data-api="passiv/A/toggle" data-key="pv-a">Passiv</button><button data-api="passes/A/plus">Pass +1</button><button data-api="passes/A/reset">0</button></div>
   </section>
 
   <section class="wide">
@@ -334,6 +334,7 @@ function render(st) {
     halftimeStats: sh.halftimeStats, finalStats: sh.finalStats, shootout: sh.shootout, topscorers: sh.topscorers, goalswindow: sh.goalswindow,
     gt1: sh.goaltimeline && sh.goaltimeline.half === 1, gt2: sh.goaltimeline && sh.goaltimeline.half === 2,
     "eg-h": sh.emptygoal && sh.emptygoal.H, "eg-a": sh.emptygoal && sh.emptygoal.A,
+    "pv-h": sh.passiv === "H", "pv-a": sh.passiv === "A",
   };
   if (sh.lowerthird) active["lt-" + sh.lowerthird.key] = true;
   if (sh.results) active["res-" + sh.results.id] = true;

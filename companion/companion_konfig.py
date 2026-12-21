@@ -16,7 +16,7 @@ WEISS = 0xFFFFFF
 F = {
     "heim": 0x1E4FA8, "gast": 0x6A2FA0, "befehl": 0x2B3037, "anzeige": 0x101215, "gruen": 0x1F6B3A,
     "weg": 0x4A4A4A, "nav": 0x3A3F47, "navaktiv": 0x8A5A12, "gelb": 0xB89600, "alarm": 0x6B2430,
-    "onair": 0xD0213C, "gewaehlt": 0x1FA0C8, "leer": 0x000000,
+    "onair": 0xD0213C, "verdeckt": 0xD96B00, "gewaehlt": 0x1FA0C8, "leer": 0x000000,
 }
 SPIEL, HEIM, GAST, BINDEN, GRAFIK, ABLAUF, STATISTIK, SPIELERGRAFIK, WERFEN = range(1, 10)
 NICHTS = "/api/select/label"  # harmloser Aufruf für Tasten ohne Inhalt
@@ -103,6 +103,15 @@ def zeigt(pfad):
     return f"bool({j('show.' + pfad)})"
 
 
+def rot_orange(an, sichtbar):
+    return [farbe_wenn(f"{an} && {sichtbar}", "onair"), farbe_wenn(f"{an} && !({sichtbar})", "verdeckt")]
+
+
+def streifen(text, pfad, feld):
+    """Streifen unter dem Spielstand: rot = im Bild, orange = an, aber unsichtbar, weil der Scorebug aus ist"""
+    return taste(text, [get("/api/" + pfad)], "befehl", rot_orange(zeigt(feld), zeigt("scorebug")))
+
+
 def kurz(t):
     return f"({j('data.match.kurz_home')} || 'HEIM')" if t == "H" else f"({j('data.match.kurz_away')} || 'GAST')"
 
@@ -179,7 +188,7 @@ def seite_spiel():
         [api("SCORE-\\nBUG", "show/scorebug/toggle", an=zeigt("scorebug")), api("SLOMO", "slomo", an=zeigt("slomo")),
          timeout("H"), timeout("A"),
          api("TIMEOUT\\nSTATISTIK", "show/timeout-stats/toggle", an=zeigt("timeoutStats")),
-         api("LETZTES\\nTOR", "show/last-goal/toggle", an=zeigt("lastgoal")),
+         streifen("LETZTES\\nTOR", "show/last-goal/toggle", "lastgoal"),
          team_taste("H", "{K}\\nLEERES\\nTOR", "emptygoal/H", zeigt("emptygoal.H")),
          team_taste("A", "{K}\\nLEERES\\nTOR", "emptygoal/A", zeigt("emptygoal.A"))],
     ])
@@ -326,7 +335,7 @@ def seite_grafik():
     return baue_seite(GRAFIK, "HB Grafik", [
         [team_taste("H", "AUF-\\nSTELLUNG\\n{K}", "show/lineup-h/toggle", zeigt("lineupH")),
          team_taste("A", "AUF-\\nSTELLUNG\\n{K}", "show/lineup-a/toggle", zeigt("lineupA")),
-         api("TORE\\nLETZTE\\nMINUTEN", "show/goals-window/toggle", an=zeigt("goalswindow")),
+         streifen("TORE\\nLETZTE\\nMINUTEN", "show/goals-window/toggle", "goalswindow"),
          *[liste(i, "social", "SOCIAL") for i in range(4)], api("GRIST\\nNEU LADEN", "reload", "weg")],
         [liste(i, "results", "ERGEBNIS") for i in range(8)],
         [karte(i) for i in range(8)],
@@ -381,15 +390,19 @@ def seite_statistik():
                 team_taste(t, "{K} KONTER\\nDANEBEN" + konter, f"konter/{t}/miss"),
                 team_taste(t, "{K} TW\\nPARADE" + paraden, f"saves/{t}/made"),
                 team_taste(t, "{K} TW\\nGEGENTOR" + paraden, f"saves/{t}/miss"),
-                team_taste(t, "{K} PASS +\\n${" + j(f"passes.{t}") + "}", f"passes/{t}/plus"),
-                team_taste(t, "{K} PÄSSE\\nRESET", f"passes/{t}/reset")]
+                team_taste(t, "{K} PASS +\\n${" + j(f"passes.{t}") + "}/4", f"passes/{t}/plus"),
+                team_taste(t, "{K} PÄSSE\\nRESET", f"passes/{t}/reset"),
+                # im Time-out des Teams sitzt dort die TTO-Pille, deshalb dann auch orange
+                taste(t_ausdruck("${" + kurz(t) + "}\\nPASSIV"), [get(f"/api/passiv/{t}")], "heim" if t == "H" else "gast",
+                      rot_orange(f"{j('show.passiv')} == '{t}'", f"{zeigt('scorebug')} && {j('show.timeout.team')} != '{t}'"),
+                      ausdruck=True)]
 
     letzte = j("suspensions[-1:].id") + "[0]"
     name = j("suspensions[-1:].name") + "[0]"
     return baue_seite(STATISTIK, "HB Statistik", [
         reihe("H"), reihe("A"),
-        [api("KONTER\\nZEIGEN", "show/konter/toggle", an=zeigt("konter")),
-         api("PARADEN\\nZEIGEN", "show/paraden/toggle", an=zeigt("paraden")),
+        [streifen("KONTER\\nZEIGEN", "show/konter/toggle", "konter"),
+         streifen("PARADEN\\nZEIGEN", "show/paraden/toggle", "paraden"),
          None, None,
          api("KONTER\\nRESET\\n(halten)", "konter/reset", "weg", halten=1000),
          api("PARADEN\\nRESET\\n(halten)", "saves/reset", "weg", halten=1000), None,

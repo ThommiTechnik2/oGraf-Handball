@@ -83,14 +83,17 @@
   .susp-stack.right { right: 10px; align-items: flex-end; }
   /* Team im Time-out: Zeitstrafen über die TTO-Pille setzen */
   #scorebug.stats-h .susp-stack.left, #scorebug.stats-a .susp-stack.right { margin-bottom: calc(54px + var(--lift, 0px)); }
+  .susp-list { display: contents; }
   .susp-pill { background: #e5202c; color: #fff; font-weight: 800; font-size: 14px; padding: 6px 14px; border-radius: 14px; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,.3); }
 
-  /* Leeres Tor + Gespielte Pässe: weiße Pille unterhalb der jeweiligen Team-Seite */
+  /* Leeres Tor: weiße Pille unterhalb der jeweiligen Team-Seite. Passives Spiel sitzt oberhalb unter den Zeitstrafen,
+     weil unten der Streifen (Tor, Konter ...) darüberliegen würde */
   .empty-pill { position: absolute; top: 100%; margin-top: 8px; background: #fff; color: #111; font-weight: 800; font-size: 14px; letter-spacing: .03em; padding: 6px 16px; border-radius: 14px; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,.3); opacity: 0; transition: opacity .2s ease; }
   .empty-pill.hidden { display: none; }
   .empty-pill.show { opacity: 1; }
   .empty-pill.left { left: 10px; }
   .empty-pill.right { right: 10px; }
+  .susp-stack .empty-pill { position: static; margin: 0; }
 
   /* ---------------------------------------------------------- Aufstellung */
   .lineup { position: absolute; top: 50%; left: 50%; width: 1200px; transform: translate(-50%, -50%) translateY(16px); opacity: 0; transition: opacity .3s ease, transform .3s ease; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
@@ -319,10 +322,10 @@
         <div class="timeoutstats hidden" id="timeoutstats"></div>
       </div>
       <div class="tto-pill hidden" id="ttoPill"></div>
-      <div class="susp-stack left" id="suspLeft"></div>
-      <div class="susp-stack right" id="suspRight"></div>
-      <div class="empty-pill hidden left" id="emptyLeft"></div>
-      <div class="empty-pill hidden right" id="emptyRight"></div>
+      <div class="susp-stack left"><div class="susp-list" id="suspLeft"></div><div class="empty-pill hidden" id="passivLeft"></div></div>
+      <div class="susp-stack right"><div class="susp-list" id="suspRight"></div><div class="empty-pill hidden" id="passivRight"></div></div>
+      <div class="empty-pill hidden left" id="emptyLeft">LEERES TOR</div>
+      <div class="empty-pill hidden right" id="emptyRight">LEERES TOR</div>
       <div class="break-pill hidden" id="breakPill"></div>
     </div>
     <div class="venue hidden" id="venue"></div>
@@ -673,23 +676,15 @@
     right.innerHTML = byTeam.A.map(pill).join("");
   }
 
-  // Leeres Tor (manuell je Team) + Gespielte Pässe (manueller Zähler, Trigger-Taste in der Steuerung)
+  // Leeres Tor (manuell je Team) + passives Spiel mit gespielten Pässen (Zähler per Taste)
   function renderEmptyGoal(state) {
     const { show, passes } = state;
-    const cfg = [
-      { id: "emptyLeft", team: "H" },
-      { id: "emptyRight", team: "A" },
-    ];
-    cfg.forEach(({ id, team }) => {
-      const elm = el(id);
+    const pille = (id, on) => { el(id).classList.toggle("hidden", !on); el(id).classList.toggle("show", !!on); };
+    [["H", "Left"], ["A", "Right"]].forEach(([team, seite]) => {
       const inTimeout = show.timeout && show.timeout.team === team; // dort sitzt dann die TTO-Pille
-      const on = show.emptygoal && show.emptygoal[team] && !inTimeout;
-      elm.classList.toggle("hidden", !on);
-      elm.classList.toggle("show", !!on);
-      if (on) {
-        const p = passes[team] || 0;
-        elm.textContent = p > 0 ? `LEERES TOR · ${p} PÄSSE` : "LEERES TOR";
-      }
+      pille("empty" + seite, show.emptygoal && show.emptygoal[team] && !inTimeout);
+      el("passiv" + seite).textContent = `PASSIV · ${passes[team]}/4 PÄSSE`;
+      pille("passiv" + seite, show.passiv === team && !inTimeout);
     });
   }
 

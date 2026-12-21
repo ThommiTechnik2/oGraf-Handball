@@ -72,7 +72,7 @@ const state = {
   lastGoalAtMs: { H: null, A: null }, // Spieluhr-Zeitpunkt (clockMs) des letzten eigenen Tores je Team
   fastbreaks: { H: { made: 0, att: 0 }, A: { made: 0, att: 0 } }, // Konter: verwandelt/Versuche
   saves: { H: { made: 0, shots: 0 }, A: { made: 0, shots: 0 } }, // Paraden: gehalten/Würfe aufs Tor (je Torhüter-Team)
-  passes: { H: 0, A: 0 }, // Gespielte Pässe bei Unterzahl/leerem Tor
+  passes: { H: 0, A: 0 }, // Gespielte Pässe seit Anzeige des passiven Spiels
   hashtag: "", // frei eingegebener Hashtag, rotiert mit Halbzeit/Spieltag/Spielort in der Scorebug-Kopfzeile
   timeoutStatRows: { // kurze Spielstatistik während eines Timeouts bzw. der Endstatistik, von Hand in der Steuerung gepflegt
     shooting: { H: "", A: "" }, turnovers: { H: "", A: "" }, suspensions: { H: "", A: "" }, duration: { H: "", A: "" },
@@ -87,7 +87,7 @@ const state = {
     lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null, slomo: null,
     sub: null, fulltime: null, results: null, social: null, statkarte: null,
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
-    emptygoal: { H: false, A: false },
+    emptygoal: { H: false, A: false }, passiv: null,
     topscorers: false, goaltimeline: null, halftimeStats: false, attackchart: null, goalswindow: false,
     finalStats: false, shootout: false,
   },
@@ -306,6 +306,7 @@ app.get("/api/goal/:team{/:mode}", (req, res) => {
   const sevenm = req.params.mode === "7m";
   state.score[t] += 1;
   state.lastGoalAtMs[t] = clockMs();
+  passivAus();
   state.events.push({ type: "goal", team: t, nr: p ? p.nr : null, name: p ? p.last : "", minute: clockLabel(), sevenm });
   if (sevenm) showSevenm(t, p, "tor");
   if (p) {
@@ -379,13 +380,13 @@ app.get("/api/clock/half/:n", (req, res) => {
   if (n > 2) state.show.fulltime = null; // Endstand nach 60:00 wieder wegnehmen, sonst bliebe "SPIELENDE" statt der Uhr
   state.clock = { running: false, baseMs: halfStartMs(n), startedAt: null, half: n };
   introPending = true;
+  passivAus();
   if (n === 1) {
     state.timeouts = { H: Number(data.match.timeouts_je_team || 3), A: Number(data.match.timeouts_je_team || 3) };
     state.suspensions = [];
     state.lastGoalAtMs = { H: null, A: null };
     state.fastbreaks = { H: { made: 0, att: 0 }, A: { made: 0, att: 0 } };
     state.saves = { H: { made: 0, shots: 0 }, A: { made: 0, shots: 0 } };
-    state.passes = { H: 0, A: 0 };
   }
   ok(res);
 });
@@ -417,6 +418,8 @@ const TOGGLES = {
   "top-scorers": "topscorers", "halftime-stats": "halftimeStats",
   "goals-window": "goalswindow", "final-stats": "finalStats", shootout: "shootout",
 };
+// Diese vier teilen sich den Streifen unter dem Spielstand: Wer eingeschaltet wird, löst die anderen ab
+const STREIFEN = ["konter", "paraden", "lastgoal", "goalswindow"];
 // Top-Torschützen: "half" (nur 1. Halbzeit), "final" (Spielende) oder "live". Bei on/toggle entscheidet der Spielabschnitt.
 function topscorersPhase(mode) {
   if (mode === "half" || mode === "final") return mode;
@@ -431,6 +434,7 @@ app.get("/api/show/:name{/:mode}", (req, res) => {
   const mode = req.params.mode || "toggle";
   if (key === "topscorers") state.show[key] = topscorersPhase(mode);
   else state.show[key] = mode === "toggle" ? !state.show[key] : mode === "on";
+  if (STREIFEN.includes(key) && state.show[key]) STREIFEN.forEach((k) => { if (k !== key) state.show[k] = false; });
   if (key === "scorebug") {
     clearTimeout(scorebugIntroTimer);
     if (state.show.scorebug) {
@@ -651,10 +655,26 @@ app.get("/api/emptygoal/:team{/:mode}", (req, res) => {
   ok(res, { emptygoal: state.show.emptygoal });
 });
 
-// Gespielte Pässe bei Leerem Tor – manueller Zähler je Team, per Trigger-Taste
+// Passives Spiel: Nach dem Vorwarnzeichen bleiben höchstens 4 Pässe. show.passiv = "H" | "A" | null (nur ein Team greift an).
+// Endet per Taste, bei einem Tor und beim Setzen einer Halbzeit; der Zähler beginnt jedes Mal bei 0.
+const PASSIV_PAESSE = 4;
+function passivAus() {
+  state.show.passiv = null;
+  state.passes = { H: 0, A: 0 };
+}
+app.get("/api/passiv/:team{/:mode}", (req, res) => {
+  const t = teamOf(req.params.team);
+  const mode = req.params.mode || "toggle";
+  const active = state.show.passiv === t;
+  if (mode === "on" || (mode === "toggle" && !active)) {
+    if (!active) { passivAus(); state.show.passiv = t; }
+  } else if (active) passivAus();
+  ok(res, { passiv: state.show.passiv });
+});
 app.get("/api/passes/:team/plus", (req, res) => {
   const t = teamOf(req.params.team);
-  state.passes[t] += 1;
+  if (state.show.passiv !== t) return bad(res, "zuerst PASSIV für dieses Team einschalten");
+  state.passes[t] = Math.min(PASSIV_PAESSE, state.passes[t] + 1);
   ok(res, { passes: state.passes });
 });
 app.get("/api/passes/:team/reset", (req, res) => {
@@ -726,7 +746,7 @@ app.get("/api/hide-all", (req, res) => {
     lowerthird: null, player: null, card: null, timeout: null, sevenm: null, goal: null, slomo: null,
     sub: null, fulltime: null, results: null, social: null, statkarte: null,
     konter: false, lastgoal: false, paraden: false, timeoutStats: false,
-    emptygoal: { H: false, A: false },
+    emptygoal: { H: false, A: false }, passiv: null,
     topscorers: false, goaltimeline: null, halftimeStats: false, attackchart: null, goalswindow: false,
     finalStats: false, shootout: false,
   });

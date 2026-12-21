@@ -28,7 +28,7 @@ Ohne `PORT` startet der Server auf 3000. Dieser Port ist hier durch die oGraf-Re
 
 ## Grafiken
 
-- **Spielstand:** Scorebug mit Uhr, Torschütze, Karten, Zeitstrafen, 7-Meter, 7-Meter-Werfen, Timeout mit Statistik, leeres Tor, Konter, Paraden, Zeit seit letztem Tor
+- **Spielstand:** Scorebug mit Uhr, Torschütze, Karten, Zeitstrafen, 7-Meter, 7-Meter-Werfen, Timeout mit Statistik, leeres Tor, passives Spiel mit Passzähler, Konter, Paraden, Zeit seit letztem Tor
 - **Spieler:** Aufstellung, Vorstellung, Wechsel, Statistikkarten
 - **Bauchbinden:** Spieler, Kommentator, Experte, Reporter, Schiedsrichter, freie Einträge aus Grist
 - **Vollbild:** Halbzeit- und Endstand, Halbzeit- und Endstatistik, Top-Torschützen, Tor-Verteilung, Angriffsauswertung
