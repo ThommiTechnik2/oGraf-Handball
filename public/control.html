@@ -60,6 +60,7 @@
       <button data-api="goaltimeline/2/toggle" data-key="gt2">Tor-Verteilung 2. HZ</button>
       <button data-api="show/goals-window/toggle" data-key="goalswindow">Tore – letzte Minuten</button>
       <button class="big warn" data-api="hide-all">Alles aus</button>
+      <button class="big warn" id="newGame">Neues Spiel …</button>
     </div>
     <div class="row" style="margin-top:10px">
       <span class="lbl">Hashtag</span>
@@ -206,6 +207,11 @@ let S = null, offset = 0, built = "";
 const call = (p) => fetch("/api/" + p).then((r) => r.json()).then((j) => { if (!j.ok && j.error) flash(j.error); }).catch(() => flash("Server nicht erreichbar"));
 function flash(t) { const c = $("conn"); c.textContent = t; c.style.color = "#e63946"; setTimeout(() => { c.style.color = ""; c.textContent = "verbunden"; }, 2500); }
 document.addEventListener("click", (e) => { const b = e.target.closest("button[data-api]"); if (b) call(b.dataset.api); });
+$("newGame").onclick = async () => {
+  if (!confirm("Neues Spiel? Spielstand, Uhr, Karten, Zeitstrafen und Statistiken werden gelöscht und alle Grafiken ausgeblendet.")) return;
+  await call("game/new");
+  location.reload(); // Eingabefelder der Statistik neu aufbauen
+};
 $("setBtn").onclick = () => call(`clock/set/${+$("setMin").value || 0}/${+$("setSec").value || 0}`);
 $("hashtagInp").addEventListener("change", (e) => call(`hashtag/${encodeURIComponent(e.target.value)}`));
 $("hashtagClear").onclick = () => { $("hashtagInp").value = ""; call("hashtag"); };

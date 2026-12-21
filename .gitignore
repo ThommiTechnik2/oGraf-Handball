@@ -34,3 +34,6 @@ grist.local.json
 
 # Referenzmaterial (Videos etc.), nur lokal
 REFERENZ/
+
+# Gesicherter Spielstand (server.js), nur lokal
+state/

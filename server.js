@@ -1,5 +1,6 @@
 // Handball-Grafiken: Server für OBS-Browserquelle + Bitfocus Companion (Stream Deck + / XL)
 // Start: node server.js   (Port 3000, per PORT überschreibbar)
+const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const express = require("express");
@@ -85,6 +86,7 @@ const state = {
   },
   events: [], // Karten/Zeitstrafen/Wechsel (für Companion-Anzeige und Verlauf)
 };
+const NEUES_SPIEL = structuredClone(state); // Ausgangszustand für "Neues Spiel"
 let suspensionSeq = 1;
 let scorebugIntroTimer = null;
 let introPending = false; // true nach "Halbzeit setzen", bis zum nächsten Anpfiff (Start) – dann kurz Runde + Spielort zeigen
@@ -98,6 +100,55 @@ const CARD_INSERT_MS = 4500; // Karten-Zeile so lange unter dem Scorebug einblen
 const SLOMO_MS = 1300; // Dauer des Slomo-Trenners (Animation läuft clientseitig in derselben Zeit ab)
 
 const nowMs = () => Date.now();
+
+// ------------------------------------------------------------------ Spielstand sichern
+// Nach jeder Änderung (und jede Sekunde bei laufender Uhr) auf die Platte, damit ein Neustart mitten im Spiel nichts verliert.
+// Eine Datei pro Port: ein Testserver auf einem anderen Port überschreibt so nie den Live-Stand.
+const STATE_FILE = path.join(__dirname, "state", `spielstand-${PORT}.json`);
+const KURZER_AUSFALL_MS = 10 * 60 * 1000; // bis dahin geht alles nahtlos weiter, danach: Uhr steht, Grafiken aus
+const VERFALL_MS = 6 * 60 * 60 * 1000; // älter = anderes Spiel, Start bei 0:0
+let saveWarned = false;
+function saveState() {
+  try {
+    fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+    // erst daneben schreiben, dann umbenennen: so bleibt bei einem Absturz während des Schreibens die alte Datei heil
+    fs.writeFileSync(STATE_FILE + ".tmp", JSON.stringify({ savedAt: nowMs(), suspensionSeq, introPending, pendingOut, state }));
+    fs.renameSync(STATE_FILE + ".tmp", STATE_FILE);
+    saveWarned = false;
+  } catch (e) {
+    if (!saveWarned) { saveWarned = true; console.error("Spielstand kann nicht gesichert werden:", e.message); }
+  }
+}
+function loadState() {
+  let saved;
+  try { saved = JSON.parse(fs.readFileSync(STATE_FILE, "utf8")); }
+  catch (e) {
+    if (e.code !== "ENOENT") {
+      console.error("Gesicherter Spielstand nicht lesbar, Start bei 0:0:", e.message);
+      try { fs.renameSync(STATE_FILE, STATE_FILE + ".defekt"); } catch {}
+    }
+    return;
+  }
+  const age = nowMs() - Number(saved.savedAt);
+  if (!saved.state || !(age < VERFALL_MS)) {
+    try { fs.renameSync(STATE_FILE, STATE_FILE + ".alt"); } catch {}
+    console.log("Gesicherter Spielstand ist älter als 6 Stunden, Start bei 0:0");
+    return;
+  }
+  const s = saved.state;
+  for (const key of Object.keys(state)) if (s[key] !== undefined) state[key] = s[key];
+  // kurze Einblendungen hängen an Timern, die es nach dem Neustart nicht mehr gibt
+  state.show = { ...structuredClone(NEUES_SPIEL.show), ...s.show, goal: null, card: null, slomo: null, scorebugIntro: false };
+  if (age > KURZER_AUSFALL_MS) {
+    const c = state.clock;
+    if (c.running) state.clock = { ...c, baseMs: c.baseMs + (saved.savedAt - c.startedAt), running: false, startedAt: null };
+    state.show = structuredClone(NEUES_SPIEL.show);
+  }
+  suspensionSeq = saved.suspensionSeq || 1;
+  introPending = !!saved.introPending;
+  pendingOut = saved.pendingOut || null;
+  console.log(`Spielstand wiederhergestellt: ${state.score.H}:${state.score.A}, Uhr ${state.clock.running ? "läuft" : "steht"}${age > KURZER_AUSFALL_MS ? ", Grafiken aus (Ausfall über 10 Minuten)" : ""}`);
+}
 function clockMs() {
   const c = state.clock;
   return c.baseMs + (c.running ? nowMs() - c.startedAt : 0);
@@ -154,6 +205,7 @@ const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
 
 function broadcast(type = "state", extra = {}) {
+  saveState();
   const msg = JSON.stringify({ type, state: publicState(), ...extra });
   wss.clients.forEach((c) => c.readyState === 1 && c.send(msg));
 }
@@ -597,6 +649,16 @@ app.get("/api/hide-all", (req, res) => {
   ok(res);
 });
 
+// Neues Spiel: alles auf Anfang (der Hashtag bleibt). Ein Neustart allein setzt nichts mehr zurück.
+app.get("/api/game/new", (req, res) => {
+  [scorebugIntroTimer, goalTimer, cardTimer, slomoTimer].forEach(clearTimeout);
+  const n = Number(data.match.timeouts_je_team || 3);
+  Object.assign(state, structuredClone(NEUES_SPIEL), { hashtag: state.hashtag, timeouts: { H: n, A: n } });
+  pendingOut = null;
+  introPending = true;
+  ok(res);
+});
+
 // Hashtag für die rotierende Scorebug-Kopfzeile (Halbzeit/Spieltag/Spielort/Hashtag, je 30s) – frei von Hand gesetzt
 app.get("/api/hashtag{/:value}", (req, res) => {
   state.hashtag = req.params.value || "";
@@ -611,6 +673,7 @@ app.get("/api/reload", async (req, res) => {
 // ------------------------------------------------------------------ Start
 (async () => {
   await loadData();
+  loadState();
   if (grist.POLL_SEC > 0) {
     setInterval(async () => {
       try { await loadData(); broadcast(); pushCompanion(); }

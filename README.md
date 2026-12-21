@@ -42,6 +42,8 @@ npm run grist:check                             # Spielerdaten aus Grist prüfen
 
 `http://localhost:3000/control.html` (Browser, auch Tablet): Spielstand mit Torschütze, Uhr, 7-Meter, Spielerauswahl, Karten (Gelb/Rot), 2-Minuten-Zeitstrafen mit Live-Countdown, Team-Time-outs (3 je Team), Wechsel, Bauchbinden-Presets, Ergebnisse, Social. Alle Aktionen auch per HTTP GET unter `/api/...` (für Bitfocus Companion „Generic HTTP"), z. B. `score/H/1`, `goal/H`, `clock/start`, `suspension/start`, `timeout/H`, `card/yellow`. Companion/Stream Deck laufen parallel zur Browser-Steuerung.
 
+Der Spielstand wird laufend in `state/` gesichert und nach einem Neustart wiederhergestellt. Bis 10 Minuten Ausfall läuft alles nahtlos weiter (auch die Uhr), bis 6 Stunden bleiben Spielstand und Statistik erhalten (Uhr steht, Grafiken aus), danach startet der Server bei 0:0. Vor jedem Spiel in der Steuerung **Neues Spiel** drücken.
+
 Anders als im Fußball-Projekt gibt es keine Nachspielzeit-Anzeige – die Handball-Uhr stoppt bei jedem Pfiff (Pause-Taste), statt am Ende Zusatzzeit zu addieren.
 
 ## Lizenz
