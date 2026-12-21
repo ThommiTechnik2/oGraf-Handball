@@ -4,7 +4,7 @@ Mein Herzensprojekt: ein Tool rund um Handball – Statistiken, Grafiken/Overlay
 
 ## Status
 
-🚧 Tech-Stack steht (analog [oGraf-Fussball-BL](https://github.com/ThommiTechnik2/oGraf-Fussball-BL)), Funktionsumfang folgt
+Grafiken, Steuerung, Grist-Anbindung und Companion-Seiten für das Stream Deck XL sind gebaut und in Erprobung, bisher mit Beispieldaten.
 
 ## Tech-Stack
 
@@ -13,9 +13,26 @@ Node.js-Server (Express) + **Grist** als Redaktionssystem (Design, Spiel, Spiele
 ```
 npm install
 cp grist.example.json ~/.handball-grist.json   # Dokument-ID + API-Schlüssel eintragen
-npm start                                       # http://localhost:3000/
+PORT=3001 npm start                             # http://localhost:3001/
 npm run grist:check                             # Spielerdaten aus Grist prüfen
 ```
+
+Ohne `PORT` startet der Server auf 3000. Dieser Port ist hier durch die oGraf-Render-Ausgabe belegt, deshalb 3001.
+
+| Ordner | Inhalt |
+|---|---|
+| `public/` | Grafikseite (`index.html`) und Steuerung (`control.html`) |
+| `companion/` | Konfiguration für Stream Deck XL, siehe [Anleitung](companion/LIESMICH.md) |
+| `casparcg/` | Key/Fill über SDI, 2 Kanäle 1080p50, siehe [Anleitung](casparcg/LIESMICH.md) |
+| `tools/` | Grist-Tabellen anlegen und prüfen |
+
+## Grafiken
+
+- **Spielstand:** Scorebug mit Uhr, Torschütze, Karten, Zeitstrafen, 7-Meter, Timeout mit Statistik, leeres Tor, Konter, Paraden, Zeit seit letztem Tor
+- **Spieler:** Aufstellung, Vorstellung, Wechsel, Statistikkarten
+- **Bauchbinden:** Spieler, Kommentator, Experte, Reporter, Schiedsrichter, freie Einträge aus Grist
+- **Vollbild:** Halbzeit- und Endstand, Halbzeit- und Endstatistik, Top-Torschützen, Tor-Verteilung, Angriffsauswertung
+- **Weitere:** Ergebnisse, Social, Slomo-Trenner
 
 ## Handball-Regeln – Eckpunkte fürs Datenmodell
 
@@ -28,19 +45,15 @@ npm run grist:check                             # Spielerdaten aus Grist prüfen
 - 3 Team-Time-outs je 1 Minute pro Team und Spiel
 - Passives Spiel, Ballbesitz-Anzeige
 
-## Ideen / Roadmap
+## Offen
 
-- [x] Tech-Stack anlegen (Node/Express, OBS-Overlay, WebSocket-Sync)
-- [x] Grist als primäre Datenquelle anbinden (`grist.js`, `GRIST.md`, `tools/grist-check.js`, `tools/grist-import.js`)
-- [x] Controller/Steuerseite (`control.html`) inkl. Stream-Deck/Companion-taugliche HTTP-API: Spielstand, Uhr, 7-Meter, Zeitstrafen-Timer, Team-Time-outs, Karten, Wechsel, Bauchbinden, Ergebnisse/Social
-- [ ] Grist-Dokument mit den Tabellen aus [GRIST.md](GRIST.md) anlegen (Design, Spiel, Spieler, …) – `node tools/grist-import.js`
-- [ ] Datenmodell/Tests mit echten Daten verifizieren (`npm run grist:check`)
-- [ ] Grafik-/Overlay-Layouts (Scorebug, Aufstellung, Bauchbinden, Zeitstrafen-Anzeige) – Design-Referenz folgt aus `REFERENZ/`
-- [ ] Bitfocus-Companion-Seite mit Tasten-/Dial-Belegung (analog Fußball-Projekt)
+- [ ] Mit echten Spielerdaten und Fotos aus Grist prüfen (`npm run grist:check`)
+- [ ] CasparCG-Ausgabe auf DeckLink-Hardware testen, Inhalt für Kanal 2 festlegen
+- [ ] Evtl. Verlängerung (2 × 5 Minuten), die Uhr endet bisher bei 60:00
 
 ## Steuerung
 
-`http://localhost:3000/control.html` (Browser, auch Tablet): Spielstand mit Torschütze, Uhr, 7-Meter, Spielerauswahl, Karten (Gelb/Rot), 2-Minuten-Zeitstrafen mit Live-Countdown, Team-Time-outs (3 je Team), Wechsel, Bauchbinden-Presets, Ergebnisse, Social. Alle Aktionen auch per HTTP GET unter `/api/...` (für Bitfocus Companion „Generic HTTP"), z. B. `score/H/1`, `goal/H`, `clock/start`, `suspension/start`, `timeout/H`, `card/yellow`. Companion/Stream Deck laufen parallel zur Browser-Steuerung.
+`http://localhost:3001/control.html` (Browser, auch Tablet): Spielstand mit Torschütze, Uhr, 7-Meter, Spielerauswahl, Karten (Gelb/Rot), 2-Minuten-Zeitstrafen mit Live-Countdown, Team-Time-outs (3 je Team), Wechsel, Bauchbinden-Presets, Ergebnisse, Social. Alle Aktionen auch per HTTP GET unter `/api/...` (für Bitfocus Companion „Generic HTTP"), z. B. `score/H/1`, `goal/H`, `clock/start`, `suspension/start`, `timeout/H`, `card/yellow`. Companion/Stream Deck laufen parallel zur Browser-Steuerung.
 
 Der Spielstand wird laufend in `state/` gesichert und nach einem Neustart wiederhergestellt. Bis 10 Minuten Ausfall läuft alles nahtlos weiter (auch die Uhr), bis 6 Stunden bleiben Spielstand und Statistik erhalten (Uhr steht, Grafiken aus), danach startet der Server bei 0:0. Vor jedem Spiel in der Steuerung **Neues Spiel** drücken.
 
