@@ -142,7 +142,7 @@ const PLAN = [
   // Spieltag-Auswahl: Reihenfolge wichtig, Kader und Spieltag verweisen auf Vereine
   {
     id: "Vereine",
-    cols: [["Verein", "Verein", "Text"], ["Kuerzel", "Kürzel", "Text"], ["Liga", "Liga", "Text"], ["Farbe", "Farbe", "Text"], ["Logo", "Logo", "Text"], ["Trainer", "Trainer", "Text"]],
+    cols: [["Verein", "Verein", "Text"], ["Kuerzel", "Kürzel", "Text"], ["Liga", "Liga", "Text"], ["Farbe", "Farbe", "Text"], ["Logo", "Logo", "Text"], ["Trainer", "Trainer", "Text"], ["TrainerRolle", "Trainer-Rolle", "Choice", { widgetOptions: auswahl({ Trainer: "", Trainerin: "" }) }]],
     seed: [
       { Verein: "HC Beispiel", Kuerzel: "BSP", Liga: "Beispielliga", Farbe: "#1e5fd9", Trainer: "Martin Beispielmann" },
       { Verein: "SV Muster", Kuerzel: "MUS", Liga: "Beispielliga", Farbe: "#d9261e", Trainer: "Peter Vorlagen" },
@@ -151,7 +151,7 @@ const PLAN = [
   },
   {
     id: "Spieltag",
-    cols: [["Heim", "Heim", "Ref:Vereine"], ["Gast", "Gast", "Ref:Vereine"], ["Notiz", "Notiz", "Text"]],
+    cols: [["Heim", "Heim", "Ref:Vereine"], ["Gast", "Gast", "Ref:Vereine"], ["Frauen", "Frauen", "Bool"], ["Notiz", "Notiz", "Text"]],
     zeigt: { Heim: "Verein", Gast: "Verein" },
     seed: async (verein) => [{ Heim: await verein("HC Beispiel"), Gast: await verein("SV Muster"), Notiz: "Es zählt nur die erste Zeile" }],
   },

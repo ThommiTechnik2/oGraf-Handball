@@ -9,6 +9,7 @@ function applyKader(data, rows) {
   const info = [], hinweise = [];
   const tag = (rows.Spieltag || [])[0];
   if (!tag) return { info, hinweise };
+  data.match = { ...data.match, frauen: tag.Frauen === true }; // weibliche Formen in den Grafiken
   const vereine = rows.Vereine || [];
   const sides = [["Heim", "home", "H"], ["Gast", "away", "A"]];
   if (Number(tag.Heim) > 0 && tag.Heim === tag.Gast) hinweise.push("Heim und Gast sind derselbe Verein");
@@ -24,7 +25,7 @@ function applyKader(data, rows) {
     data.design = { ...data.design, ["logo_" + key]: txt(v.Logo) };
     if (txt(v.Farbe)) data.design[key + "_color"] = txt(v.Farbe);
     data.staff = data.staff.filter((s) => s.team !== team);
-    if (txt(v.Trainer)) data.staff.push({ team, role: "Trainer", name: txt(v.Trainer), photo: "", info: "" });
+    if (txt(v.Trainer)) data.staff.push({ team, role: txt(v["Trainer-Rolle"]) || "Trainer", name: txt(v.Trainer), photo: "", info: "" });
 
     const kader = (rows.Kader || []).filter((k) => k.Verein === ref && (txt(k.Nachname) || txt(k.Vorname)));
     const list = kader.filter((k) => /^(start|bank)$/i.test(txt(k.Status))).map((k) => ({
