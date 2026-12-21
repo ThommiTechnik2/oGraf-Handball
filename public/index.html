@@ -58,7 +58,11 @@
   .substat { flex-direction: row; align-items: stretch; }
   .substat .ss-val { padding: 8px 26px; font-size: 20px; font-weight: 800; color: #111; white-space: nowrap; }
   .substat .ss-label { padding: 8px 20px; font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #555; white-space: nowrap; border-left: 1px solid #eee; border-right: 1px solid #eee; }
-  .timeoutstats { min-width: 480px; }
+  /* Timeout-Statistik fährt nach oben aus (unter dem Spielstand ist kein Platz). --lift = Höhe, um die Kopfzeile,
+     TTO-Pille und Zeitstrafen dabei nach oben rücken; wird in renderTimeout gesetzt. */
+  .insert-clip.up { top: auto; bottom: 100%; }
+  .timeoutstats { min-width: 480px; margin: 0 0 8px; transform: translateY(120%); }
+  #scorebug .round-tag { transform: translateY(calc(-1 * var(--lift, 0px))); transition: transform .28s ease; }
   .timeoutstats .ts-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 26px; font-size: 16px; font-weight: 700; color: #111; border-top: 1px solid #eee; }
   .timeoutstats .ts-row:first-child { border-top: none; }
   .timeoutstats .ts-row .ts-label { font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #777; }
@@ -69,12 +73,14 @@
   .tto-pill.show { opacity: 1; }
   .tto-pill.team-h { left: 10px; }
   .tto-pill.team-a { right: 10px; }
-  .tto-pill.stats-mode { top: auto; bottom: 100%; margin-top: 0; margin-bottom: 16px; }
+  .tto-pill.stats-mode { top: auto; bottom: 100%; margin-top: 0; margin-bottom: calc(16px + var(--lift, 0px)); }
 
   /* Zeitstrafen: rote Pillen oberhalb des Spielstands, stapeln sich pro Team bei mehreren aktiven Strafen */
-  .susp-stack { position: absolute; bottom: 100%; display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .susp-stack { position: absolute; bottom: 100%; display: flex; flex-direction: column; gap: 6px; margin-bottom: calc(16px + var(--lift, 0px)); transition: margin-bottom .28s ease; }
   .susp-stack.left { left: 10px; align-items: flex-start; }
   .susp-stack.right { right: 10px; align-items: flex-end; }
+  /* Team im Time-out: Zeitstrafen über die TTO-Pille setzen */
+  #scorebug.stats-h .susp-stack.left, #scorebug.stats-a .susp-stack.right { margin-bottom: calc(54px + var(--lift, 0px)); }
   .susp-pill { background: #e5202c; color: #fff; font-weight: 800; font-size: 14px; padding: 6px 14px; border-radius: 14px; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,.3); }
 
   /* Leeres Tor + Gespielte Pässe: weiße Pille unterhalb der jeweiligen Team-Seite */
@@ -254,6 +260,8 @@
         <div class="goalline hidden" id="goalline"></div>
         <div class="cardline hidden" id="cardline"></div>
         <div class="substat hidden" id="substat"></div>
+      </div>
+      <div class="insert-clip up">
         <div class="timeoutstats hidden" id="timeoutstats"></div>
       </div>
       <div class="tto-pill hidden" id="ttoPill"></div>
@@ -527,7 +535,7 @@
   }
 
   // Team-Time-out: Dauer-Pille (läuft in Echtzeit, auch wenn die Spieluhr pausiert) + optionale Statistik-Tabelle,
-  // die beim Einblenden den Platz der Uhr-Anzeige einnimmt und die TTO-Pille nach oberhalb des Spielstands verschiebt.
+  // die beim Einblenden die TTO-Pille nach oberhalb des Spielstands verschiebt. Die Uhr bleibt sichtbar.
   function renderTimeout(state) {
     const { show, timeoutStatRows } = state;
     const active = show.timeout;
@@ -543,10 +551,13 @@
       ];
       slideInsert(el("timeoutstats"), rows.map(([h, label, a]) =>
         `<div class="ts-row"><span>${h || "–"}</span><span class="ts-label">${label}</span><span>${a || "–"}</span></div>`).join(""));
-      el("time").textContent = "STATISTIK";
     } else {
       slideInsert(el("timeoutstats"), null);
     }
+    const bug = el("scorebug");
+    bug.style.setProperty("--lift", statsOn ? `${el("timeoutstats").offsetHeight + 8}px` : "0px");
+    bug.classList.toggle("stats-h", statsOn && active.team === "H");
+    bug.classList.toggle("stats-a", statsOn && active.team === "A");
 
     const pill = el("ttoPill");
     if (active) {
