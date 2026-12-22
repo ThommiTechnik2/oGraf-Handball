@@ -4,7 +4,7 @@ Grist ist bei diesem Projekt die primäre Datenquelle (kein Excel-Zwischenschrit
 
 ## Einrichten (einmalig)
 
-Dokument-ID und API-Schlüssel kommen in eine Datei **in deinem Benutzerordner**, nicht in den Projektordner (der wird von Git mitgenommen):
+Dokument-ID kommt in eine Datei **in deinem Benutzerordner**, nicht in den Projektordner (der wird von Git mitgenommen):
 
 ```
 cp grist.example.json ~/.handball-grist.json
@@ -16,18 +16,25 @@ Inhalt der Datei (JSON):
 | Feld | Bedeutung | Standard |
 |---|---|---|
 | `doc` | Dokument-ID (langer Code in der Grist-Adresse nach `/doc/` bzw. `/o/docs/`) | – (ohne: Grist aus) |
-| `key` | API-Schlüssel (Grist: Profileinstellungen) | – (ohne: Grist aus) |
 | `url` | Adresse des Grist-Servers | `http://localhost:8484` |
 | `table` | Tabellen-ID (nicht der Seitenname); ohne Angabe wird sie automatisch gefunden | automatisch |
 | `pollSec` | alle n Sekunden neu laden (0 = nur bei Bedarf) | `0` |
+| `key` | API-Schlüssel (nur falls abweichend vom gemeinsamen Schlüssel, siehe unten) | – |
 
-Gleichnamige Umgebungsvariablen (`GRIST_DOC`, `GRIST_KEY`, `GRIST_URL`, `GRIST_TABLE`, `GRIST_POLL_SEC`) haben Vorrang vor der Datei, z. B. für einen Test:
+**API-Schlüssel:** Steht nicht in dieser Datei, sondern in `~/.grist_api_key` (eine Datei, die nur den Schlüssel enthält) – einmal pro Rechner, gilt für alle oGraf-Projekte, die denselben Grist-Account nutzen:
+
+```
+echo "DEIN-API-SCHLÜSSEL" > ~/.grist_api_key
+chmod 600 ~/.grist_api_key
+```
+
+Gleichnamige Umgebungsvariablen (`GRIST_DOC`, `GRIST_KEY`, `GRIST_URL`, `GRIST_TABLE`, `GRIST_POLL_SEC`) haben Vorrang vor den Dateien, z. B. für einen Test:
 
 ```
 GRIST_KEY=anderer-schlüssel npm start
 ```
 
-Gesucht wird die Datei in dieser Reihenfolge: `$GRIST_CONFIG`, `~/.handball-grist.json`, `./grist.local.json` (steht in `.gitignore`).
+Gesucht wird die Konfigurationsdatei in dieser Reihenfolge: `$GRIST_CONFIG`, `~/.handball-grist.json`, `./grist.local.json` (steht in `.gitignore`). Der Schlüssel: `GRIST_KEY`, Feld `key` in der Konfigurationsdatei, sonst `~/.grist_api_key`.
 
 ## Einmalige Einrichtung: Tabellen anlegen
 
