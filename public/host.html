@@ -8,20 +8,21 @@
 <body>
 <div id="layer"></div>
 <script type="module">
-/* oGraf-Host: lädt die Komponenten aus /ograf/ und steuert sie nach dem Serverzustand über die EBU-Befehle
+/* oGraf-Host: lädt die Komponenten aus /ograf/<look>/ und steuert sie nach dem Serverzustand über die EBU-Befehle
    load, updateAction, playAction und stopAction. Welche Grafik welche Daten bekommt, steht in host-daten.js. */
 import { grafiken } from "./host-daten.js";
 
+const look = new URLSearchParams(location.search).get("look") || "look-1";
 const layer = document.getElementById("layer");
 const media = (v) => (v ? (/^https?:\/\//i.test(v) ? v : `${location.origin}/media/${encodeURI(v)}`) : "");
 const G = {}; // Instanz -> { el, on, key }
 
 async function laden(instanz, komponente, ebene, data) {
-  const antwort = await fetch(`/ograf/${komponente}.ograf.json`);
+  const antwort = await fetch(`/ograf/${look}/${komponente}.ograf.json`);
   if (!antwort.ok) throw new Error(`Manifest ${komponente}: HTTP ${antwort.status}`);
   const manifest = await antwort.json();
   const tag = "hb-" + komponente;
-  if (!customElements.get(tag)) customElements.define(tag, (await import(`/ograf/${manifest.main}`)).default);
+  if (!customElements.get(tag)) customElements.define(tag, (await import(`/ograf/${look}/${manifest.main}`)).default);
   const el = document.createElement(tag);
   el.id = instanz;
   el.style.zIndex = ebene; // Stapelfolge unabhängig davon, welche Grafik zuerst geladen wurde

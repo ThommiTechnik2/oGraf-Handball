@@ -1,4 +1,4 @@
-// Übersetzt den Serverzustand in die Daten der einzelnen oGraf-Grafiken (Felder siehe ograf/*.ograf.json).
+// Übersetzt den Serverzustand in die Daten der einzelnen oGraf-Grafiken (Felder siehe ograf/look-1/*.ograf.json).
 // Ergebnis: Liste [Instanz, Komponente, Daten] von unten nach oben. Daten = null: Grafik ist aus.
 //   media(v): Dateiname aus Grist -> Adresse · lokal(t): Serverzeit -> Zeit auf diesem Rechner
 
