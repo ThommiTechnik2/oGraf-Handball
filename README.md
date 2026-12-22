@@ -65,6 +65,8 @@ Der Spielstand wird laufend in `state/` gesichert und nach einem Neustart wieder
 
 Anders als im Fußball-Projekt gibt es keine Nachspielzeit-Anzeige – die Handball-Uhr stoppt bei jedem Pfiff (Pause-Taste), statt am Ende Zusatzzeit zu addieren. Bei 30:00 und 60:00 (Länge aus `halbzeit_min` in Grist) bleibt sie von selbst stehen.
 
+**Anpfiff mit dem Scorebug:** Steht die Uhr bei 0:00 oder 30:00, startet sie beim Einblenden des Scorebugs von selbst. Nach Ablauf der 1. Halbzeit wird dabei auch die 2. Halbzeit gesetzt. Bei jeder anderen Zeit, bei 60:00 und in der Verlängerung bleibt die Uhr unverändert. Ausblenden stoppt sie nicht.
+
 **Verlängerung:** Nach 60:00 „Verl. 1. HZ“ drücken, die Uhr läuft von 60:00 bis 65:00, danach „Verl. 2. HZ“ bis 70:00 (Länge aus `verlaengerung_min`, Standard 5). Bei Pokalspielen in Grist **K.-o.-Spiel** anhaken, dann erscheint bei Unentschieden nicht von selbst der Endstand. Eine zweite Verlängerung gibt es noch nicht, die Tor-Verteilung zeigt nur die reguläre Spielzeit.
 
 **7-Meter-Werfen:** Spieler wählen, dann „Tor“ oder „Verfehlt“ beim jeweiligen Team. Fünf Würfe je Team, danach paarweise bis zur Entscheidung, die der Server selbst erkennt. Der Spielstand bleibt unverändert, das Ergebnis steht auf den Vollbild-Karten zum Spielende dabei. Den Endstand blendet die Regie selbst ein.

@@ -328,6 +328,10 @@ app.get("/api/clock/start", (req, res) => {
       "1. Halbzeit ist abgelaufen – zuerst 2. Halbzeit setzen", "Spielzeit ist abgelaufen – für eine Verlängerung zuerst Verl. 1. HZ setzen",
       "Zuerst 2. Halbzeit der Verlängerung setzen", "Verlängerung ist abgelaufen"][state.clock.half - 1]);
   }
+  startClock();
+  ok(res);
+});
+function startClock() {
   if (!state.clock.running) {
     state.clock.running = true;
     state.clock.startedAt = nowMs();
@@ -339,8 +343,14 @@ app.get("/api/clock/start", (req, res) => {
     }
     introPending = false;
   }
-  ok(res);
-});
+}
+// Scorebug einblenden = Anpfiff, wenn die Uhr bei 0:00 oder 30:00 steht. Nach Ablauf der 1. Halbzeit wird dabei die 2. gesetzt.
+// Sonst (mitten im Spiel, 60:00, Verlängerung) bleibt die Uhr, wie sie ist.
+function anpfiffMitScorebug() {
+  if (state.clock.running || state.clock.half > 2) return;
+  if (state.clock.half === 1 && clockMs() >= clockEndMs()) setHalf(2);
+  if (clockMs() === halfStartMs(state.clock.half)) startClock();
+}
 app.get("/api/clock/pause", (req, res) => {
   if (state.clock.running) { state.clock.baseMs = clockMs(); state.clock.running = false; state.clock.startedAt = null; }
   ok(res);
@@ -364,6 +374,10 @@ app.get("/api/clock/adjust/:seconds", (req, res) => {
 });
 app.get("/api/clock/half/:n", (req, res) => {
   const n = [1, 2, 3, 4].includes(Number(req.params.n)) ? Number(req.params.n) : 1; // 3/4 = Verlängerung
+  setHalf(n);
+  ok(res);
+});
+function setHalf(n) {
   if (n === 1) state.halfScore = null;
   else if (state.clock.half === 1) state.halfScore = { ...state.score };
   if (n > 2) state.show.fulltime = null; // Endstand nach 60:00 wieder wegnehmen, sonst bliebe "SPIELENDE" statt der Uhr
@@ -377,8 +391,7 @@ app.get("/api/clock/half/:n", (req, res) => {
     state.fastbreaks = { H: { made: 0, att: 0 }, A: { made: 0, att: 0 } };
     state.saves = { H: { made: 0, shots: 0 }, A: { made: 0, shots: 0 } };
   }
-  ok(res);
-});
+}
 
 // Spielerauswahl (Dials Stream Deck +)
 app.get("/api/select/team/:team", (req, res) => { state.select = { team: teamOf(req.params.team), index: 0 }; ok(res); });
@@ -423,10 +436,12 @@ app.get("/api/show/:name{/:mode}", (req, res) => {
   const key = TOGGLES[req.params.name];
   if (!key) return bad(res, "unbekannte Grafik");
   const mode = req.params.mode || "toggle";
+  const warAn = state.show[key];
   if (key === "topscorers") state.show[key] = topscorersPhase(mode);
   else state.show[key] = mode === "toggle" ? !state.show[key] : mode === "on";
   if (STREIFEN.includes(key) && state.show[key]) STREIFEN.forEach((k) => { if (k !== key) state.show[k] = false; });
   if (key === "scorebug") {
+    if (state.show.scorebug && !warAn) anpfiffMitScorebug();
     clearTimeout(scorebugIntroTimer);
     if (state.show.scorebug) {
       state.show.scorebugIntro = true;
